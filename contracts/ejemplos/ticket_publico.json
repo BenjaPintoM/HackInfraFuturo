@@ -10,5 +10,6 @@
   "oficio_url": null,
   "created_at": "2026-12-06T10:13:40-03:00",
   "updated_at": "2026-12-06T10:31:02-03:00",
+  "verificacion": null,
   "puntos_otorgados": 25
 }

@@ -1,0 +1,168 @@
+========================================================================
+DESIGN AUDIT REPORT
+========================================================================
+Generated: 2026-12-06T05:56:21.697760
+
+GRADES
+----------------------------------------
+  Design Grade:        B (80.0/100)
+  AI Slop Grade:       B (8.5/10)
+  Accessibility Grade: B (8.0/10)
+
+CATEGORY BREAKDOWN
+------------------------------------------------------------------------
+  Category                                    Score  Weight  Contrib
+  ------------------------------------------ ------ ------- --------
+  Visual Hierarchy & Composition               8.0     10%    8.00
+  Typography System                            8.0      8%    6.40
+  Color & Contrast                             8.5      8%    6.80
+  Spacing & Layout Grid                        7.5      8%    6.00
+  Interaction States                           8.0     10%    8.00
+  Navigation & Information Architecture        8.0      8%    6.40
+  Responsive Design                            7.5      8%    6.00
+  Accessibility (WCAG)                         8.0     12%    9.60
+  Motion & Animation                           8.5      5%    4.25
+  Content & Microcopy                          8.0      5%    4.00
+  AI Slop Indicators                           8.5      8%    6.80
+  Performance as Design                        8.0      5%    4.00
+  Overall Coherence Bonus                      7.5      5%    3.75
+                                                      Total   80.00
+
+FINDINGS SUMMARY
+----------------------------------------
+  Total findings: 11
+    Medium — Inconsistency: 2
+    Low — Polish: 5
+    Cosmetic — Nice-to-have: 4
+
+TOP ISSUES
+----------------------------------------
+  1. [MEDIUM] El estado de la verificación (en verificación / rechazada / verificada) depende de la columna tickets.verificacion: hasta aplicar la migración 005 en Supabase, una foto rechazada se sigue viendo como 'en verificación'
+     Fix: Aplicar supabase/migrations/005_tickets_verificacion.sql
+     Category: Interaction States
+
+  2. [MEDIUM] Fotos del después de los tickets #3 y #6 en la base de demo son árboles sin cables: la verificación las rechazaría con razón
+     Fix: El equipo sube fotos reales del después para la demo
+     Category: Content & Microcopy
+
+  3. [LOW] Siguen 320 clases de la paleta por defecto de Tailwind (199 slate) frente a 76 de tokens; 0 hex sueltos en clases (medido, tokens_despues.txt). Los grises slate no tienen token propio
+     Fix: Agregar tokens de texto (ink, ink-muted) y migrar slate-600/700/900 poco a poco
+     Category: Color & Contrast
+
+TREND vs BASELINE
+------------------------------------------------------------------------
+  Visual Hierarchy & Composition             5.5 -> 8.0 (+2.5)
+  Typography System                          6.5 -> 8.0 (+1.5)
+  Color & Contrast                           6.0 -> 8.5 (+2.5)
+  Spacing & Layout Grid                      7.0 -> 7.5 (+0.5)
+  Interaction States                         5.5 -> 8.0 (+2.5)
+  Navigation & Information Architecture      5.0 -> 8.0 (+3.0)
+  Responsive Design                          7.0 -> 7.5 (+0.5)
+  Accessibility (WCAG)                       6.0 -> 8.0 (+2.0)
+  Motion & Animation                         7.5 -> 8.5 (+1.0)
+  Content & Microcopy                        6.0 -> 8.0 (+2.0)
+  AI Slop Indicators                         8.5 -> 8.5 (=0.0)
+  Performance as Design                      7.5 -> 8.0 (+0.5)
+
+  Overall: 63.7 -> 80.0 (+16.3)
+
+ALL RECOMMENDATIONS (by priority)
+------------------------------------------------------------------------
+
+  [MEDIUM]
+    - El estado de la verificación (en verificación / rechazada / verificada) depende de la columna tickets.verificacion: hasta aplicar la migración 005 en Supabase, una foto rechazada se sigue viendo como 'en verificación'
+      Fix: Aplicar supabase/migrations/005_tickets_verificacion.sql
+    - Fotos del después de los tickets #3 y #6 en la base de demo son árboles sin cables: la verificación las rechazaría con razón
+      Fix: El equipo sube fotos reales del después para la demo
+
+  [LOW]
+    - Siguen 320 clases de la paleta por defecto de Tailwind (199 slate) frente a 76 de tokens; 0 hex sueltos en clases (medido, tokens_despues.txt). Los grises slate no tienen token propio
+      Fix: Agregar tokens de texto (ink, ink-muted) y migrar slate-600/700/900 poco a poco
+    - No se hizo una pasada con lector de pantalla real (NVDA/VoiceOver); las comprobaciones fueron del árbol de accesibilidad y teclado
+      Fix: Pasada con VoiceOver o NVDA por el flujo vecino → cierre
+    - /dashboard: la lista 'Tickets por urgencia' y el aviso rojo llevan al crítico que espera aprobación, pero el detalle sigue debajo del pliegue en 1366x768 si se elige un ticket con fotos grandes
+      Fix: Fijar la tarjeta de detalle (sticky) en escritorio
+    - 76 de 77 pares pasan AA (medido, contraste_despues.txt). El único fallo era el badge 'Riesgo crítico' atenuado con opacity-80 en filas resueltas; se reemplazó por fondo gris y falta volver a medir ese par
+      Fix: Repetir extraer_pares.js en /dashboard
+    - Verificado a 375 px emulados (scrollWidth == innerWidth en las cuatro vistas). Falta 360 px exactos y un teléfono real
+      Fix: Repetir a 360 px y en un teléfono antes del congelamiento
+
+  [COSMETIC]
+    - Quedan 58 usos de text-xs (12 px) en metadatos; 0 tamaños arbitrarios (medido, tokens_despues.txt). Sin problema de lectura, pero la escala aún no está documentada
+      Fix: Documentar la escala (2xs/xs/sm/base/lg/xl) junto a los tokens
+    - Radios: rounded-xl (49), rounded-2xl (22), rounded-full (8), rounded-lg (6), rounded-md (3). Quedan algunos lg/md en chips y logotipo
+      Fix: Usar solo 2xl (tarjetas), xl (controles) y full (chips)
+    - Una sola Navbar en /, /ticket, /cuadrilla y 404; /dashboard mantiene su barra lateral con el mismo logotipo y 'Cerrar sesión'. Es coherente, pero son dos patrones
+      Fix: Aceptable: el panel necesita la barra lateral
+    - El detector da los mismos falsos positivos que antes (atributo placeholder, SVG del QR); sin ellos queda solo visual_icons. El hero ya no lleva eyebrow y el titular dice qué hacer
+      Fix: Ninguno
+
+========================================================================
+
+DETAILED CATEGORY FINDINGS
+========================================================================
+
+Visual Hierarchy & Composition (Score: 8.0/10)
+--------------------------------------------------
+  [LOW] /dashboard: la lista 'Tickets por urgencia' y el aviso rojo llevan al crítico que espera aprobación, pero el detalle sigue debajo del pliegue en 1366x768 si se elige un ticket con fotos grandes
+    Suggested fix: Fijar la tarjeta de detalle (sticky) en escritorio
+    Impact score: 2/10
+
+Typography System (Score: 8.0/10)
+--------------------------------------------------
+  [COSMETIC] Quedan 58 usos de text-xs (12 px) en metadatos; 0 tamaños arbitrarios (medido, tokens_despues.txt). Sin problema de lectura, pero la escala aún no está documentada
+    Suggested fix: Documentar la escala (2xs/xs/sm/base/lg/xl) junto a los tokens
+    Impact score: 1/10
+
+Color & Contrast (Score: 8.5/10)
+--------------------------------------------------
+  [LOW] 76 de 77 pares pasan AA (medido, contraste_despues.txt). El único fallo era el badge 'Riesgo crítico' atenuado con opacity-80 en filas resueltas; se reemplazó por fondo gris y falta volver a medir ese par
+    Suggested fix: Repetir extraer_pares.js en /dashboard
+    Impact score: 2/10
+  [LOW] Siguen 320 clases de la paleta por defecto de Tailwind (199 slate) frente a 76 de tokens; 0 hex sueltos en clases (medido, tokens_despues.txt). Los grises slate no tienen token propio
+    Suggested fix: Agregar tokens de texto (ink, ink-muted) y migrar slate-600/700/900 poco a poco
+    Impact score: 3/10
+
+Spacing & Layout Grid (Score: 7.5/10)
+--------------------------------------------------
+  [COSMETIC] Radios: rounded-xl (49), rounded-2xl (22), rounded-full (8), rounded-lg (6), rounded-md (3). Quedan algunos lg/md en chips y logotipo
+    Suggested fix: Usar solo 2xl (tarjetas), xl (controles) y full (chips)
+    Impact score: 1/10
+
+Interaction States (Score: 8.0/10)
+--------------------------------------------------
+  [MEDIUM] El estado de la verificación (en verificación / rechazada / verificada) depende de la columna tickets.verificacion: hasta aplicar la migración 005 en Supabase, una foto rechazada se sigue viendo como 'en verificación'
+    Suggested fix: Aplicar supabase/migrations/005_tickets_verificacion.sql
+    Impact score: 5/10
+
+Navigation & Information Architecture (Score: 8.0/10)
+--------------------------------------------------
+  [COSMETIC] Una sola Navbar en /, /ticket, /cuadrilla y 404; /dashboard mantiene su barra lateral con el mismo logotipo y 'Cerrar sesión'. Es coherente, pero son dos patrones
+    Suggested fix: Aceptable: el panel necesita la barra lateral
+    Impact score: 1/10
+
+Responsive Design (Score: 7.5/10)
+--------------------------------------------------
+  [LOW] Verificado a 375 px emulados (scrollWidth == innerWidth en las cuatro vistas). Falta 360 px exactos y un teléfono real
+    Suggested fix: Repetir a 360 px y en un teléfono antes del congelamiento
+    Impact score: 2/10
+
+Accessibility (WCAG) (Score: 8.0/10)
+--------------------------------------------------
+  [LOW] No se hizo una pasada con lector de pantalla real (NVDA/VoiceOver); las comprobaciones fueron del árbol de accesibilidad y teclado
+    Suggested fix: Pasada con VoiceOver o NVDA por el flujo vecino → cierre
+    Impact score: 3/10
+
+Content & Microcopy (Score: 8.0/10)
+--------------------------------------------------
+  [MEDIUM] Fotos del después de los tickets #3 y #6 en la base de demo son árboles sin cables: la verificación las rechazaría con razón
+    Suggested fix: El equipo sube fotos reales del después para la demo
+    Impact score: 4/10
+
+AI Slop Indicators (Score: 8.5/10)
+--------------------------------------------------
+  [COSMETIC] El detector da los mismos falsos positivos que antes (atributo placeholder, SVG del QR); sin ellos queda solo visual_icons. El hero ya no lleva eyebrow y el titular dice qué hacer
+    Suggested fix: Ninguno
+    Impact score: 1/10
+
+PASS: no critical or high findings

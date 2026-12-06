@@ -1,0 +1,248 @@
+{
+  "categories": {
+    "visual_hierarchy": {
+      "score": 5.5,
+      "findings": [
+        {
+          "description": "/dashboard: la acción principal del rol (Aprobar despacho) no está en la primera pantalla. Al cargar se selecciona el ticket más reciente (#6, bajo y ya despachado), y el crítico #5 que espera aprobación queda tapado por el marcador del #1 (mismas coordenadas, medido)",
+          "priority": "critical",
+          "fix": "Lista de tickets por urgencia junto al mapa, con los 'analizado' críticos arriba y el botón Aprobar en la fila; al cargar, seleccionar el primer ticket que espera aprobación",
+          "impact": 10
+        },
+        {
+          "description": "/dashboard: cuatro KPI y el 'Tiempo promedio' tienen el mismo peso visual que el aviso de priorización. El aviso, que es lo accionable, es una franja ámbar sin enlace",
+          "priority": "medium",
+          "fix": "Hacer clicable el aviso 'N puntos críticos' para que seleccione el ticket, y bajar el peso de los KPI",
+          "impact": 6
+        },
+        {
+          "description": "/cuadrilla: el botón 'Subir foto del después' está deshabilitado y en verde pálido hasta elegir archivo, mientras la zona de carga punteada no parece un botón. La acción principal se lee como inactiva",
+          "priority": "medium",
+          "fix": "Hacer de la zona de carga el CTA principal (botón sólido 'Tomar foto del después') y mostrar 'Subir' solo después de elegir la foto",
+          "impact": 6
+        }
+      ]
+    },
+    "typography": {
+      "score": 6.5,
+      "findings": [
+        {
+          "description": "Escala tipográfica con 42 usos de tamaños arbitrarios (30 text-[11px], 12 text-[10px]) además de text-xs (86). Hay mucho texto de 10-11 px en etiquetas, badges y metadatos",
+          "priority": "medium",
+          "fix": "Definir en @theme text-2xs (11px) como único tamaño menor que xs y reemplazar text-[10px]/text-[11px]; en móvil, no bajar de 12 px",
+          "impact": 5
+        },
+        {
+          "description": "Etiquetas en MAYÚSCULAS con tracking ('03 / MUNICIPALIDAD', 'ESPACIO DE TRABAJO', 'ENTORNO OPERATIVO', 'DETALLE DEL PUNTO SELECCIONADO') en casi cada tarjeta. Compiten entre sí y no agregan información",
+          "priority": "low",
+          "fix": "Dejar un eyebrow por vista como máximo y quitar el resto",
+          "impact": 3
+        }
+      ]
+    },
+    "color_contrast": {
+      "score": 6.0,
+      "findings": [
+        {
+          "description": "10 de 57 pares fallan WCAG AA (medido, contraste.txt). El texto slate-400 (#90a1b9) sobre blanco o gris da 2,4-2,6:1 en 'Reportado el…', 'En terreno' y 'JPEG, PNG o WebP…'; hay 18 usos de text-slate-400",
+          "priority": "high",
+          "fix": "Reemplazar text-slate-400 en texto por text-slate-500 (#62748e) o más oscuro; sobre #f4f6f9 usar slate-600",
+          "impact": 8
+        },
+        {
+          "description": "Badge 'BAJO' en blanco sobre riesgo-bajo #16a34a: 3,3:1 con texto de 10 px (falla AA). El punto ámbar riesgo-medio #f59e0b sobre blanco da 2,15:1 como elemento de interfaz (falla 3:1)",
+          "priority": "high",
+          "fix": "Oscurecer riesgo-bajo a green-700 (#15803d), como ya usa el token whatsapp; agregar borde oscuro a los marcadores ámbar o usar amber-600 (#d97706) como relleno",
+          "impact": 7
+        },
+        {
+          "description": "Bordes de input en slate-200/300 sobre blanco: 1,23:1 y 1,49:1 (falla 1.4.11, 3:1). El placeholder de /ticket da 3,46:1",
+          "priority": "medium",
+          "fix": "border-slate-400 en inputs; placeholder:text-slate-500",
+          "impact": 5
+        },
+        {
+          "description": "Fuera del sistema: 335 clases de la paleta por defecto de Tailwind (225 slate, 46 amber, 40 emerald) contra 104 de los tokens del proyecto, y 11 hex sueltos (bg-[#…]). El rojo, el verde y el ámbar de los avisos no son los de riesgo-* de @theme",
+          "priority": "medium",
+          "fix": "Agregar a @theme los neutros (ink, muted, subtle, border) y los colores de estado (success, warning, danger) y migrar las clases; borrar los hex de ui.tsx, layout.tsx y page.tsx",
+          "impact": 5
+        }
+      ]
+    },
+    "spacing_layout": {
+      "score": 7.0,
+      "findings": [
+        {
+          "description": "/dashboard: la tarjeta del mapa se estira a la altura de la columna derecha y deja unos 200 px vacíos bajo la leyenda (capturas/13 de #54)",
+          "priority": "low",
+          "fix": "Dar al mapa una altura propia (min-h) y alinear las columnas arriba, o mover la línea de tiempo debajo del mapa",
+          "impact": 3
+        },
+        {
+          "description": "Radios mezclados: rounded-xl (66), rounded-lg (23), rounded-2xl (17), rounded-md (5) sin regla visible. Las tarjetas usan a veces 2xl y a veces xl",
+          "priority": "low",
+          "fix": "Tarjetas con rounded-2xl, controles con rounded-xl y chips con rounded-full, documentado en @theme",
+          "impact": 2
+        }
+      ]
+    },
+    "interaction_states": {
+      "score": 5.5,
+      "findings": [
+        {
+          "description": "/cuadrilla y /dashboard: no hay estado de resultado de la verificación de la foto del después. Queda en 'Foto enviada, en verificación' sin cierre ni rechazo visibles (tickets #3 y #6)",
+          "priority": "high",
+          "fix": "Badge de estado con tres valores (en verificación, verificada → cerrado, rechazada → sube otra foto) actualizado por Realtime en cuadrilla, dashboard y seguimiento",
+          "impact": 8
+        },
+        {
+          "description": "Los componentes del sistema (Button, Card, RiskBadge, StatusBadge en ui.tsx) no se usan en ninguna vista: 24 <button> sueltos, cada uno con sus propios estados hover, disabled y focus",
+          "priority": "medium",
+          "fix": "Usar <Button> y <Card> en las vistas para que hover, disabled y focus sean iguales en todas",
+          "impact": 5
+        },
+        {
+          "description": "Inputs con focus:outline-none (4) y solo un cambio de color de borde de 1 px como foco. Es visible pero débil a 1366 px",
+          "priority": "low",
+          "fix": "focus-visible:ring-2 ring-brand/40 en inputs y botones",
+          "impact": 4
+        }
+      ]
+    },
+    "navigation_ia": {
+      "score": 5.0,
+      "findings": [
+        {
+          "description": "Cuatro cabeceras distintas: hero oscuro en /, Navbar clara en /ticket, barra lateral en /dashboard y cabecera oscura en /cuadrilla. El nombre del producto y 'Cerrar sesión' cambian de lugar en cada vista",
+          "priority": "medium",
+          "fix": "Una sola barra superior (Navbar con variante oscura) para /, /ticket y /cuadrilla; el dashboard puede mantener su barra lateral, pero con el mismo logotipo y el mismo 'Cerrar sesión'",
+          "impact": 6
+        },
+        {
+          "description": "'Cambiar perfil' (/dashboard) e 'Inicio' (/cuadrilla) llevan a / y / redirige de vuelta. Son enlaces sin destino",
+          "priority": "medium",
+          "fix": "Quitarlos o cambiarlos por 'Ver sitio público' hacia una ruta que no redirija",
+          "impact": 5
+        },
+        {
+          "description": "Página 404 por defecto de Next: negra, en inglés y sin enlace de vuelta",
+          "priority": "medium",
+          "fix": "app/not-found.tsx con el mismo diseño que 'No encontramos el ticket' y un botón a Inicio",
+          "impact": 4
+        }
+      ]
+    },
+    "responsive": {
+      "score": 7.0,
+      "findings": [
+        {
+          "description": "Sin scroll horizontal a 375 px en /, /ticket, /dashboard y /cuadrilla (scrollWidth == innerWidth, medido). En móvil, el mapa del dashboard captura el arrastre y el detalle queda debajo",
+          "priority": "low",
+          "fix": "En móvil, mapa más bajo (h-64) con dragging desactivado hasta tocarlo, o lista primero y mapa después",
+          "impact": 4
+        },
+        {
+          "description": "/cuadrilla en móvil: la tercera pestaña de orden queda cortada sin indicación de que se puede deslizar",
+          "priority": "low",
+          "fix": "Degradado en el borde derecho o pestañas que pasan a dos filas",
+          "impact": 3
+        },
+        {
+          "description": "No verificado a 360 px exactos ni en un teléfono real (criterio de #60). La auditoría usó 375 px emulados",
+          "priority": "low",
+          "fix": "Repetir a 360 px y en un teléfono antes del congelamiento",
+          "impact": 2
+        }
+      ]
+    },
+    "accessibility": {
+      "score": 6.0,
+      "findings": [
+        {
+          "description": "Áreas táctiles menores a 44 px en móvil (medido con getBoundingClientRect): 'Inicio' en /cuadrilla (16 px), 'Google Maps' y 'Abrir Waze' (40 px), 'Ingresar' en / (29 px)",
+          "priority": "high",
+          "fix": "min-h-11 (44 px) en enlaces y botones de cabecera y de navegación",
+          "impact": 7
+        },
+        {
+          "description": "Mapa comunal: los marcadores son botones accesibles con título, pero los tickets #1/#5 y #2/#6 están superpuestos, así que con mouse uno no se puede alcanzar. Sin lista alternativa, el mapa no tiene equivalente textual",
+          "priority": "high",
+          "fix": "Lista de tickets como alternativa al mapa (resuelve también la jerarquía); desplazar los marcadores apilados o agruparlos",
+          "impact": 8
+        },
+        {
+          "description": "Las pestañas de orden en /cuadrilla son <button aria-pressed> sin rol de pestaña ni aria-controls. Funcionan con teclado, pero el lector de pantalla no las anuncia como pestañas",
+          "priority": "low",
+          "fix": "role=tablist/tab/tabpanel con aria-selected, o dejarlas como botones con aria-pressed (ya es aceptable)",
+          "impact": 2
+        },
+        {
+          "description": "Validación del correo con el globo nativo del navegador (idioma del navegador, no asociado al campo con aria-describedby) en vez del error en línea que usa el campo de ticket",
+          "priority": "low",
+          "fix": "noValidate en el formulario y el mismo error en línea con aria-invalid y aria-describedby que el campo de ticket",
+          "impact": 3
+        }
+      ]
+    },
+    "motion_animation": {
+      "score": 7.5,
+      "findings": [
+        {
+          "description": "El flyTo del mapa (0,7 s) se dispara al cargar y en cada selección, sin respetar prefers-reduced-motion",
+          "priority": "low",
+          "fix": "Usar setView sin animación cuando matchMedia('(prefers-reduced-motion: reduce)') coincide",
+          "impact": 2
+        }
+      ]
+    },
+    "content_microcopy": {
+      "score": 6.0,
+      "findings": [
+        {
+          "description": "Jerga técnica en la interfaz: 'Conectado a Supabase Realtime', 'ENTORNO OPERATIVO', 'Open-Meteo', 'FALLBACK DEMO ACTIVO', 'Analizado por IA'. El público es municipal",
+          "priority": "medium",
+          "fix": "'En vivo', 'Pronóstico del tiempo a 72 h', 'Revisado automáticamente'; quitar el bloque de entorno de la barra lateral",
+          "impact": 4
+        },
+        {
+          "description": "Los estados del ticket cambian de nombre entre vistas: 'Resuelto' (seguimiento, cuadrilla) para cerrado; 'Cuadrilla en camino' cuando la foto del después ya está subida; 'Riesgo Crítico' (ui.tsx, mayúscula) vs 'Riesgo crítico' vs 'CRÍTICO'",
+          "priority": "low",
+          "fix": "Un solo diccionario (ETIQUETA_ESTADO en el contrato) para todas las vistas y un estado intermedio 'En verificación'",
+          "impact": 3
+        },
+        {
+          "description": "Todas las pestañas del navegador se titulan igual ('GuardaRed · Prevención inteligente de cortes eléctricos')",
+          "priority": "cosmetic",
+          "fix": "metadata.title por ruta: 'Ticket #5 · GuardaRed', 'Panel municipal · GuardaRed'",
+          "impact": 1
+        }
+      ]
+    },
+    "ai_slop": {
+      "score": 8.5,
+      "findings": [
+        {
+          "description": "Sin patrones de plantilla genérica después de descartar falsos positivos del detector (atributo placeholder, 'ion-' dentro de 'transition-' y el SVG del QR). El hero oscuro con eyebrow verde y titular de dos líneas ('Prevención inteligente … mediante IA') es la única nota genérica",
+          "priority": "cosmetic",
+          "fix": "Titular más concreto: 'Avisa de una rama sobre los cables antes de que corte la luz'",
+          "impact": 2
+        }
+      ]
+    },
+    "performance_design": {
+      "score": 7.5,
+      "findings": [
+        {
+          "description": "'Verificando sesión municipal...' ocupa la pantalla completa en texto de 12 px sin indicador de progreso mientras carga /dashboard",
+          "priority": "low",
+          "fix": "Esqueleto del dashboard (barra lateral y tarjetas grises) en lugar del texto",
+          "impact": 3
+        }
+      ]
+    }
+  },
+  "coherence": {
+    "score": 6.0,
+    "notes": "La paleta navy/azul, la tipografía Inter y las tarjetas blancas redondeadas dan una base reconocible. La rompen las cuatro cabeceras, la paleta por defecto de Tailwind usada en paralelo a los tokens y unos componentes del sistema que existen pero ninguna vista usa. No se comparó con el mockup de Figma (#5): el conector de Figma no está autorizado en esta sesión."
+  }
+}

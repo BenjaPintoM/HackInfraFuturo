@@ -111,6 +111,7 @@ class Ticket(_Estricto):
     created_at: datetime
     updated_at: datetime
     closed_at: datetime | None = None
+    verificacion: VerificacionDespeje | None = None
 
     def a_publico(self, *, puntos_otorgados: int | None = None) -> TicketPublico:
         """Proyección sin datos personales para la página de seguimiento."""
@@ -133,6 +134,7 @@ class TicketPublico(_Estricto):
     oficio_url: str | None
     created_at: datetime
     updated_at: datetime
+    verificacion: VerificacionDespeje | None = None
     puntos_otorgados: Annotated[int, Field(ge=0)] | None = None
 
 

@@ -1,0 +1,403 @@
+============================================================
+COLOR CONTRAST CHECK REPORT
+============================================================
+Generated: 2026-12-06T05:54:32.375250
+WCAG Level: AA
+
+Accessibility Grade: B
+Compliance Rate: 98.7%
+Total pairs: 77 | Pass: 76 | Fail: 1
+
+  [PASS] / "GuardaRed" 16px/700
+    FG: #ffffff  BG: #0b1320
+    Ratio: 18.61:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] / "Avisa de una rama sobre los cables " 42px/700
+    FG: #ffffff  BG: #0b1320
+    Ratio: 18.61:1 (required: 3.0:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] / "Envía un video por WhatsApp. La mun" 16px/400
+    FG: #cad5e2  BG: #0b1320
+    Ratio: 12.52:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] / "Reporta un riesgo en tu calle" 16px/700
+    FG: #0f172c  BG: #eaf6ee
+    Ratio: 16.04:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] / "Reportar por WhatsApp" 14px/600
+    FG: #ffffff  BG: #15803d
+    Ratio: 5.02:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] / "Graba un video corto de la rama y c" 14px/400
+    FG: #314158  BG: #eaf6ee
+    Ratio: 9.33:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] / "¿Estás en el computador?" 12px/600
+    FG: #1d293d  BG: #ffffff
+    Ratio: 14.62:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] / "Escanea con tu teléfono para abrir " 12px/400
+    FG: #45556c  BG: #ffffff
+    Ratio: 7.58:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] / "¿Tienes un ticket?" 18px/700
+    FG: #0f172c  BG: #ffffff
+    Ratio: 17.81:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] / "Número de ticket" 16px/400
+    FG: #10172a  BG: #ffffff
+    Ratio: 17.83:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] / "Ver seguimiento" 14px/600
+    FG: #ffffff  BG: #0057ff
+    Ratio: 5.52:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] / placeholder "Ej: 4092"
+    FG: #62748e  BG: #ffffff
+    Ratio: 4.76:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] / borde de input "Ej: 4092"
+    FG: #8892a2  BG: #ffffff
+    Ratio: 3.14:1 (required: 3.0:1)
+    AA normal: N | AA large: Y | AAA normal: N | AAA large: N
+
+  [PASS] / placeholder "Correo institucional"
+    FG: #62748e  BG: #ffffff
+    Ratio: 4.76:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] / borde de input "Correo institucional"
+    FG: #8892a2  BG: #ffffff
+    Ratio: 3.14:1 (required: 3.0:1)
+    AA normal: N | AA large: Y | AAA normal: N | AAA large: N
+
+  [PASS] /dashboard "GuardaRed" 16px/700
+    FG: #ffffff  BG: #0b1320
+    Ratio: 18.61:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "· Municipio" 14px/500
+    FG: #cad5e2  BG: #0b1320
+    Ratio: 12.52:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "Vista comunal" 14px/600
+    FG: #ffffff  BG: #0057ff
+    Ratio: 5.52:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /dashboard "Cerrar sesión" 14px/600
+    FG: #e2e8f0  BG: #0b1320
+    Ratio: 15.1:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "Panel municipal" 24px/700
+    FG: #0f172c  BG: #f4f6f9
+    Ratio: 16.45:1 (required: 3.0:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "Reportes de ramas en riesgo en tu c" 14px/400
+    FG: #45556c  BG: #f4f6f9
+    Ratio: 7.01:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "En vivo" 12px/600
+    FG: #006045  BG: #ecfdf5
+    Ratio: 7.23:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "El ticket #5 es crítico y espera tu" 14px/700
+    FG: #82181a  BG: #fef2f2
+    Ratio: 9.16:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "Riesgo calculado con el video del v" 12px/400
+    FG: #9f0812  BG: #fef2f2
+    Ratio: 7.63:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "3" 20px/700
+    FG: #0f172c  BG: #ffffff
+    Ratio: 17.81:1 (required: 3.0:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "Por aprobar" 12px/400
+    FG: #45556c  BG: #ffffff
+    Ratio: 7.58:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "Tickets por urgencia" 14px/700
+    FG: #0f172c  BG: #ffffff
+    Ratio: 17.81:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "Riesgo crítico" 12px/700
+    FG: #ffffff  BG: #dc2626
+    Ratio: 4.83:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /dashboard "#" 14px/600
+    FG: #0f172c  BG: #eff7ff
+    Ratio: 16.47:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "Espera tu aprobación" 12px/600
+    FG: #0057ff  BG: #eff7ff
+    Ratio: 5.1:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /dashboard "Riesgo medio" 12px/700
+    FG: #020618  BG: #d97706
+    Ratio: 6.33:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /dashboard "Espera tu aprobación" 12px/600
+    FG: #0057ff  BG: #ffffff
+    Ratio: 5.52:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /dashboard "Riesgo bajo" 12px/700
+    FG: #ffffff  BG: #15803d
+    Ratio: 5.02:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [FAIL] /dashboard "Riesgo crítico" 12px/700
+    FG: #f8d4d4  BG: #dc2626
+    Ratio: 3.53:1 (required: 4.5:1)
+    AA normal: N | AA large: Y | AAA normal: N | AAA large: N
+    Suggested FG: #fdf6f6 (ratio: 4.53:1)
+    Suggested BG: #bd2121 (ratio: 4.51:1)
+
+  [PASS] /dashboard "#" 14px/600
+    FG: #3f4556  BG: #ffffff
+    Ratio: 9.56:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "Resuelto" 12px/400
+    FG: #6a7789  BG: #ffffff
+    Ratio: 4.55:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /dashboard "Ver todos" 12px/600
+    FG: #1d293d  BG: #ffffff
+    Ratio: 14.62:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "Av. Los Aromos 1234, Temuco" 14px/400
+    FG: #314158  BG: #ffffff
+    Ratio: 10.36:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "Análisis del video" 12px/600
+    FG: #45556c  BG: #f8fafc
+    Ratio: 7.25:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "Contacto directo (86%)" 14px/600
+    FG: #0f172c  BG: #f8fafc
+    Ratio: 17.02:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "Completado:" 16px/400
+    FG: #10172a  BG: #ffffff
+    Ratio: 17.83:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "Completado:" 16px/400
+    FG: #10172a  BG: #f5faff
+    Ratio: 16.98:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "Riesgo evaluado" 14px/600
+    FG: #0f172c  BG: #f5faff
+    Ratio: 16.96:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "06-dic, 04:18 a. m." 12px/400
+    FG: #45556c  BG: #f5faff
+    Ratio: 7.22:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard placeholder "Ej: 4092"
+    FG: #62748e  BG: #ffffff
+    Ratio: 4.76:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /dashboard borde de input "Ej: 4092"
+    FG: #8892a2  BG: #ffffff
+    Ratio: 3.14:1 (required: 3.0:1)
+    AA normal: N | AA large: Y | AAA normal: N | AAA large: N
+
+  [PASS] /dashboard placeholder "Correo institucional"
+    FG: #62748e  BG: #ffffff
+    Ratio: 4.76:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /dashboard borde de input "Correo institucional"
+    FG: #8892a2  BG: #ffffff
+    Ratio: 3.14:1 (required: 3.0:1)
+    AA normal: N | AA large: Y | AAA normal: N | AAA large: N
+
+  [PASS] /ticket/6 "GuardaRed" 16px/700
+    FG: #0f172c  BG: #ffffff
+    Ratio: 17.81:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /ticket/6 "Órdenes" 14px/500
+    FG: #45556c  BG: #ffffff
+    Ratio: 7.58:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /ticket/6 "Cerrar sesión" 14px/600
+    FG: #1d293d  BG: #ffffff
+    Ratio: 14.62:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /ticket/6 "Ticket #" 24px/700
+    FG: #0f172c  BG: #ffffff
+    Ratio: 17.81:1 (required: 3.0:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /ticket/6 "Riesgo bajo" 12px/700
+    FG: #ffffff  BG: #15803d
+    Ratio: 5.02:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /ticket/6 "Cuadrilla en camino" 14px/600
+    FG: #1d293d  BG: #eff7ff
+    Ratio: 13.52:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /ticket/6 "Pedro de Valdivia 850, Temuco" 14px/400
+    FG: #314158  BG: #ffffff
+    Ratio: 10.36:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /ticket/6 "Privacidad protegida: esta página n" 12px/400
+    FG: #45556c  BG: #f8fafc
+    Ratio: 7.25:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /ticket/6 placeholder "Ej. 4092"
+    FG: #62748e  BG: #ffffff
+    Ratio: 4.76:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /ticket/6 borde de input "Ej. 4092"
+    FG: #8892a2  BG: #ffffff
+    Ratio: 3.14:1 (required: 3.0:1)
+    AA normal: N | AA large: Y | AAA normal: N | AAA large: N
+
+  [PASS] /cuadrilla "GuardaRed" 16px/700
+    FG: #ffffff  BG: #0b1320
+    Ratio: 18.61:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /cuadrilla "·" 14px/500
+    FG: #cad5e2  BG: #0b1320
+    Ratio: 12.52:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /cuadrilla "Cerrar sesión" 14px/600
+    FG: #f1f5f9  BG: #0b1320
+    Ratio: 16.99:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /cuadrilla "Órdenes asignadas (" 14px/700
+    FG: #0f172c  BG: #f4f6f9
+    Ratio: 16.45:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /cuadrilla "Orden #" 12px/700
+    FG: #ffffff  BG: #0057ff
+    Ratio: 5.52:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /cuadrilla "Foto en verificación" 11px/400
+    FG: #eff7ff  BG: #0057ff
+    Ratio: 5.1:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /cuadrilla "Orden #" 12px/700
+    FG: #0f172c  BG: #ffffff
+    Ratio: 17.81:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /cuadrilla "Foto en verificación" 11px/400
+    FG: #45556c  BG: #ffffff
+    Ratio: 7.58:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /cuadrilla "Orden #" 12px/700
+    FG: #314158  BG: #f8fafc
+    Ratio: 9.9:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /cuadrilla "Resuelto" 11px/400
+    FG: #45556c  BG: #f8fafc
+    Ratio: 7.25:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /cuadrilla "Orden de trabajo #" 12px/600
+    FG: #0057ff  BG: #ffffff
+    Ratio: 5.52:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /cuadrilla "Riesgo bajo" 12px/700
+    FG: #ffffff  BG: #15803d
+    Ratio: 5.02:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /cuadrilla "En verificación" 12px/600
+    FG: #7c3306  BG: #fef3c6
+    Ratio: 8.08:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /no-existe "GuardaRed" 16px/700
+    FG: #0f172c  BG: #ffffff
+    Ratio: 17.81:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /no-existe "Órdenes" 14px/500
+    FG: #45556c  BG: #ffffff
+    Ratio: 7.58:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /no-existe "Cerrar sesión" 14px/600
+    FG: #1d293d  BG: #ffffff
+    Ratio: 14.62:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /no-existe "No encontramos esta página" 20px/700
+    FG: #0f172c  BG: #f8fafc
+    Ratio: 17.02:1 (required: 3.0:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /no-existe "Puede que el enlace esté incompleto" 14px/400
+    FG: #45556c  BG: #f8fafc
+    Ratio: 7.25:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /no-existe "Ir al inicio" 14px/600
+    FG: #ffffff  BG: #0057ff
+    Ratio: 5.52:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+FAILING PAIRS SUMMARY
+----------------------------------------
+  /dashboard "Riesgo crítico" 12px/700: #f8d4d4 on #dc2626 = 3.53:1 (need 4.5:1)
+
+============================================================
+FIX 1 failing pair(s) at WCAG AA

@@ -1,0 +1,132 @@
+{
+ "categories": {
+  "visual_hierarchy": {
+   "score": 8.0,
+   "findings": [
+    {
+     "description": "/dashboard: la lista 'Tickets por urgencia' y el aviso rojo llevan al crítico que espera aprobación, pero el detalle sigue debajo del pliegue en 1366x768 si se elige un ticket con fotos grandes",
+     "priority": "low",
+     "fix": "Fijar la tarjeta de detalle (sticky) en escritorio",
+     "impact": 2
+    }
+   ]
+  },
+  "typography": {
+   "score": 8.0,
+   "findings": [
+    {
+     "description": "Quedan 58 usos de text-xs (12 px) en metadatos; 0 tamaños arbitrarios (medido, tokens_despues.txt). Sin problema de lectura, pero la escala aún no está documentada",
+     "priority": "cosmetic",
+     "fix": "Documentar la escala (2xs/xs/sm/base/lg/xl) junto a los tokens",
+     "impact": 1
+    }
+   ]
+  },
+  "color_contrast": {
+   "score": 8.5,
+   "findings": [
+    {
+     "description": "76 de 77 pares pasan AA (medido, contraste_despues.txt). El único fallo era el badge 'Riesgo crítico' atenuado con opacity-80 en filas resueltas; se reemplazó por fondo gris y falta volver a medir ese par",
+     "priority": "low",
+     "fix": "Repetir extraer_pares.js en /dashboard",
+     "impact": 2
+    },
+    {
+     "description": "Siguen 320 clases de la paleta por defecto de Tailwind (199 slate) frente a 76 de tokens; 0 hex sueltos en clases (medido, tokens_despues.txt). Los grises slate no tienen token propio",
+     "priority": "low",
+     "fix": "Agregar tokens de texto (ink, ink-muted) y migrar slate-600/700/900 poco a poco",
+     "impact": 3
+    }
+   ]
+  },
+  "spacing_layout": {
+   "score": 7.5,
+   "findings": [
+    {
+     "description": "Radios: rounded-xl (49), rounded-2xl (22), rounded-full (8), rounded-lg (6), rounded-md (3). Quedan algunos lg/md en chips y logotipo",
+     "priority": "cosmetic",
+     "fix": "Usar solo 2xl (tarjetas), xl (controles) y full (chips)",
+     "impact": 1
+    }
+   ]
+  },
+  "interaction_states": {
+   "score": 8.0,
+   "findings": [
+    {
+     "description": "El estado de la verificación (en verificación / rechazada / verificada) depende de la columna tickets.verificacion: hasta aplicar la migración 005 en Supabase, una foto rechazada se sigue viendo como 'en verificación'",
+     "priority": "medium",
+     "fix": "Aplicar supabase/migrations/005_tickets_verificacion.sql",
+     "impact": 5
+    }
+   ]
+  },
+  "navigation_ia": {
+   "score": 8.0,
+   "findings": [
+    {
+     "description": "Una sola Navbar en /, /ticket, /cuadrilla y 404; /dashboard mantiene su barra lateral con el mismo logotipo y 'Cerrar sesión'. Es coherente, pero son dos patrones",
+     "priority": "cosmetic",
+     "fix": "Aceptable: el panel necesita la barra lateral",
+     "impact": 1
+    }
+   ]
+  },
+  "responsive": {
+   "score": 7.5,
+   "findings": [
+    {
+     "description": "Verificado a 375 px emulados (scrollWidth == innerWidth en las cuatro vistas). Falta 360 px exactos y un teléfono real",
+     "priority": "low",
+     "fix": "Repetir a 360 px y en un teléfono antes del congelamiento",
+     "impact": 2
+    }
+   ]
+  },
+  "accessibility": {
+   "score": 8.0,
+   "findings": [
+    {
+     "description": "No se hizo una pasada con lector de pantalla real (NVDA/VoiceOver); las comprobaciones fueron del árbol de accesibilidad y teclado",
+     "priority": "low",
+     "fix": "Pasada con VoiceOver o NVDA por el flujo vecino → cierre",
+     "impact": 3
+    }
+   ]
+  },
+  "motion_animation": {
+   "score": 8.5,
+   "findings": []
+  },
+  "content_microcopy": {
+   "score": 8.0,
+   "findings": [
+    {
+     "description": "Fotos del después de los tickets #3 y #6 en la base de demo son árboles sin cables: la verificación las rechazaría con razón",
+     "priority": "medium",
+     "fix": "El equipo sube fotos reales del después para la demo",
+     "impact": 4
+    }
+   ]
+  },
+  "ai_slop": {
+   "score": 8.5,
+   "findings": [
+    {
+     "description": "El detector da los mismos falsos positivos que antes (atributo placeholder, SVG del QR); sin ellos queda solo visual_icons. El hero ya no lleva eyebrow y el titular dice qué hacer",
+     "priority": "cosmetic",
+     "fix": "Ninguno",
+     "impact": 1
+    }
+   ]
+  },
+  "performance_design": {
+   "score": 8.0,
+   "findings": []
+  }
+ },
+ "coherence": {
+  "score": 7.5,
+  "notes": "Botones, tarjetas, badges de riesgo y estados salen de ui.tsx; la navegación es una sola; los colores de riesgo son los tokens de @theme. Sigue sin compararse con el mockup de Figma (#5): el conector de Figma no está autorizado en esta sesión."
+ }
+}

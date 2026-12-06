@@ -7,18 +7,19 @@ import Link from "next/link";
 import {
   LayoutGrid,
   FileText,
-  ArrowLeftRight,
   Shield,
   Download,
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   Clock,
   Wind,
-  Sparkles,
-  ListChecks,
+  ScanSearch,
   LogOut,
   RefreshCw,
   PhoneCall,
+  Maximize2,
+  ChevronRight,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 import LlamadaAgenteButton from "@/components/LlamadaAgenteButton";
@@ -33,12 +34,14 @@ import {
   type TipoLinea,
 } from "@/contracts/typescript/contrato";
 import { fetchUserRole, getRouteForRole } from "@/lib/auth";
+import { Button, Card, PantallaCargando, RiskBadge, clasesBoton } from "@/components/ui";
+import { estadoVerificacion, TEXTO_VERIFICACION } from "@/lib/verificacion";
 
 const MapaComunal = dynamic(() => import("@/components/MapaComunal"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-full w-full items-center justify-center rounded-xl bg-slate-100 text-sm text-slate-500">
-      Cargando mapa comunal...
+    <div className="flex h-full w-full items-center justify-center rounded-xl bg-slate-100 text-sm text-slate-600">
+      Cargando mapa…
     </div>
   ),
 });
@@ -46,8 +49,10 @@ const MapaComunal = dynamic(() => import("@/components/MapaComunal"), {
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const USAR_DEMO_FALLBACK = process.env.NEXT_PUBLIC_DEMO_FALLBACK === "1";
 
-const COLUMNAS_DASHBOARD =
+const COLUMNAS_BASE =
   "id, estado, riesgo, jurisdiccion, direccion, lat, lng, foto_antes_url, foto_despues_url, analisis, clima, oficio_url, comuna_id, riesgo_detalle, empresa_id, created_at, updated_at, closed_at";
+// `verificacion` llega con la migración 005; si aún no se aplicó, se reintenta sin ella.
+const COLUMNAS_DASHBOARD = `${COLUMNAS_BASE}, verificacion`;
 
 const ETIQUETA_CONTACTO: Record<Contacto, string> = {
   contacto: "Contacto directo",
@@ -62,11 +67,35 @@ const ETIQUETA_LINEA: Record<TipoLinea, string> = {
   desconocida: "Red eléctrica",
 };
 
-const BADGE_RIESGO: Record<NivelRiesgo, { texto: string; clase: string }> = {
-  critico: { texto: "CRÍTICO", clase: "bg-riesgo-critico text-white" },
-  medio: { texto: "MEDIO", clase: "bg-riesgo-medio text-slate-950" },
-  bajo: { texto: "BAJO", clase: "bg-riesgo-bajo text-white" },
+const ORDEN_ESTADO: Record<EstadoTicket, number> = {
+  analizado: 0,
+  recibido: 1,
+  aprobado: 2,
+  despachado: 3,
+  cerrado: 4,
+  descartado: 5,
 };
+const ORDEN_RIESGO: Record<NivelRiesgo, number> = { critico: 0, medio: 1, bajo: 2 };
+
+/** Urgencia: primero lo que espera una decisión municipal, y dentro de eso, lo más riesgoso. */
+function compararUrgencia(a: Ticket, b: Ticket): number {
+  const e = ORDEN_ESTADO[a.estado] - ORDEN_ESTADO[b.estado];
+  if (e !== 0) return e;
+  const ra = a.riesgo ? ORDEN_RIESGO[a.riesgo] : 3;
+  const rb = b.riesgo ? ORDEN_RIESGO[b.riesgo] : 3;
+  if (ra !== rb) return ra - rb;
+  return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+}
+
+function etiquetaSituacion(t: Ticket): string {
+  if (t.estado === "analizado") return "Espera tu aprobación";
+  if (t.estado === "recibido") return "Análisis pendiente";
+  if (t.estado === "despachado") {
+    const v = estadoVerificacion(t);
+    return v === "sin_foto" ? ETIQUETA_ESTADO.despachado : TEXTO_VERIFICACION[v];
+  }
+  return ETIQUETA_ESTADO[t.estado];
+}
 
 type EstadoRealtime = "conectando" | "conectado" | "desconectado";
 
@@ -120,11 +149,11 @@ function describirPasoFlujo(paso: EstadoTicket, ticket: Ticket): string {
       );
     case "analizado": {
       const riesgoTxt = ticket.riesgo
-        ? `Riesgo ${ticket.riesgo}`
+        ? `Riesgo ${ticket.riesgo === "critico" ? "crítico" : ticket.riesgo}`
         : "Riesgo no calculado";
       const confianzaTxt =
         ticket.analisis?.confianza != null
-          ? ` · IA ${Math.round(ticket.analisis.confianza * 100)}%`
+          ? ` · Confianza ${Math.round(ticket.analisis.confianza * 100)}%`
           : "";
       const vientoTxt =
         ticket.clima?.rafaga_max_kmh != null
@@ -134,10 +163,15 @@ function describirPasoFlujo(paso: EstadoTicket, ticket: Ticket): string {
     }
     case "aprobado":
       return "Aprobación municipal registrada";
-    case "despachado":
+    case "despachado": {
+      const v = estadoVerificacion(ticket);
+      if (v === "en_verificacion") return "Foto del después recibida, en verificación";
+      if (v === "rechazada")
+        return `Foto rechazada: ${ticket.verificacion?.descripcion ?? "se pidió otra"}`;
       return "Orden aceptada por el jefe de cuadrilla";
+    }
     case "cerrado":
-      return "Trabajo cerrado con evidencia posterior";
+      return "Despeje verificado con la foto del después";
     default:
       return "";
   }
@@ -146,6 +180,8 @@ function describirPasoFlujo(paso: EstadoTicket, ticket: Ticket): string {
 export default function DashboardComunalPage() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [ticketActivoId, setTicketActivoId] = useState<number | null>(null);
+  const [enfoque, setEnfoque] = useState<{ id: number; n: number } | null>(null);
+  const [verTodos, setVerTodos] = useState(0);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [modoDemoFallback, setModoDemoFallback] = useState(false);
@@ -175,6 +211,13 @@ export default function DashboardComunalPage() {
     texto: string;
   } | null>(null);
 
+  const seleccionar = (t: Ticket, enfocar: boolean) => {
+    setErrorAprobar(null);
+    setAvisoAnalisis(null);
+    setTicketActivoId(t.id);
+    if (enfocar) setEnfoque((prev) => ({ id: t.id, n: (prev?.n ?? 0) + 1 }));
+  };
+
   useEffect(() => {
     let montado = true;
     let enDemo = false;
@@ -188,7 +231,7 @@ export default function DashboardComunalPage() {
         if (!montado) return;
         enDemo = true;
         setTickets(ejemplos);
-        setTicketActivoId(ejemplos[0]?.id ?? null);
+        setTicketActivoId([...ejemplos].sort(compararUrgencia)[0]?.id ?? null);
         setModoDemoFallback(true);
       } else if (mensajeError) {
         setErrorCarga(mensajeError);
@@ -282,10 +325,16 @@ export default function DashboardComunalPage() {
           }
         });
 
-      const { data, error } = await supabase
-        .from("tickets")
-        .select(COLUMNAS_DASHBOARD)
-        .order("created_at", { ascending: false });
+      // Si la migración 005 (columna verificacion) aún no está aplicada, se reintenta sin ella.
+      const consultar = (columnas: string) =>
+        supabase
+          .from("tickets")
+          .select(columnas)
+          .order("created_at", { ascending: false });
+      let { data, error } = await consultar(COLUMNAS_DASHBOARD);
+      if (error && error.message.includes("verificacion")) {
+        ({ data, error } = await consultar(COLUMNAS_BASE));
+      }
 
       if (!montado) return;
 
@@ -303,7 +352,9 @@ export default function DashboardComunalPage() {
       } else {
         enDemo = false;
         setTickets(lista);
-        setTicketActivoId((prevId) => prevId ?? lista[0]?.id ?? null);
+        setTicketActivoId(
+          (prevId) => prevId ?? [...lista].sort(compararUrgencia)[0]?.id ?? null
+        );
         setModoDemoFallback(false);
       }
       if (montado) setCargando(false);
@@ -373,7 +424,7 @@ export default function DashboardComunalPage() {
         throw new Error(extraerMensajeError(body, res.status));
       }
       setAvisoAnalisis(
-        "Análisis encolado. El ticket se actualizará automáticamente al finalizar."
+        "Análisis en curso. El ticket se actualizará solo al terminar."
       );
     } catch (e) {
       setErrorAprobar(
@@ -430,12 +481,12 @@ export default function DashboardComunalPage() {
         setResultadoLlamada({
           ticketId,
           tipo: "ok",
-          texto: "Llamada de despacho iniciada correctamente.",
+          texto: "Llamada de despacho iniciada.",
         });
       } else {
         const detalle =
           reason === "unconfigured"
-            ? "Llamada telefónica no configurada. El jefe de cuadrilla puede aceptar la orden desde /cuadrilla."
+            ? "La llamada telefónica no está configurada. El jefe de cuadrilla puede aceptar la orden desde su vista de órdenes."
             : `No se pudo completar la llamada (${reason ?? "error desconocido"}).`;
         setResultadoLlamada({ ticketId, tipo: "error", texto: detalle });
       }
@@ -451,16 +502,19 @@ export default function DashboardComunalPage() {
     }
   };
 
+  const ticketsOrdenados = useMemo(
+    () => [...tickets].sort(compararUrgencia),
+    [tickets]
+  );
+
   const kpis = useMemo(
     () => ({
-      detectados: tickets.filter(
-        (t) => t.estado !== "descartado" && t.estado !== "cerrado"
+      porAprobar: tickets.filter((t) => t.estado === "analizado").length,
+      enTerreno: tickets.filter((t) =>
+        ["aprobado", "despachado"].includes(t.estado)
       ).length,
-      despachados: tickets.filter((t) =>
-        ["aprobado", "despachado", "cerrado"].includes(t.estado)
-      ).length,
-      oficios: tickets.filter((t) => Boolean(t.oficio_url)).length,
       cerrados: tickets.filter((t) => t.estado === "cerrado").length,
+      oficios: tickets.filter((t) => Boolean(t.oficio_url)).length,
     }),
     [tickets]
   );
@@ -478,61 +532,47 @@ export default function DashboardComunalPage() {
     }, 0);
     const promedioMin = Math.round(totalMs / cerradosConFecha.length / 60000);
     if (promedioMin < 60) return `${promedioMin} min`;
-    const horas = (promedioMin / 60).toFixed(1);
+    const horas = (promedioMin / 60).toFixed(1).replace(".", ",");
     return `${horas} h`;
   }, [tickets]);
 
-  const criticosActivos = useMemo(
+  const criticosPorAprobar = useMemo(
     () =>
-      tickets.filter((t) => t.riesgo === "critico" && t.estado !== "cerrado")
-        .length,
-    [tickets]
+      ticketsOrdenados.filter(
+        (t) => t.riesgo === "critico" && t.estado === "analizado"
+      ),
+    [ticketsOrdenados]
   );
 
   const ticketDestacado = useMemo(
-    () => tickets.find((t) => t.id === ticketActivoId) ?? tickets[0] ?? null,
-    [tickets, ticketActivoId]
+    () =>
+      tickets.find((t) => t.id === ticketActivoId) ?? ticketsOrdenados[0] ?? null,
+    [tickets, ticketActivoId, ticketsOrdenados]
   );
 
   const estadoConexionTexto = errorCarga
-    ? "Sin conexión a Supabase"
+    ? "Sin conexión con la base de datos"
     : modoDemoFallback
-    ? "Mostrando contratos de ejemplo"
+    ? "Mostrando datos de ejemplo"
     : estadoRealtime === "conectado"
-    ? "Conectado a Supabase Realtime"
+    ? "Actualización en vivo"
     : estadoRealtime === "desconectado"
-    ? "Realtime desconectado"
-    : "Conectando en tiempo real...";
+    ? "Sin actualización en vivo: recarga para ver cambios"
+    : "Conectando…";
 
   const badgeHeader = errorCarga
-    ? {
-        texto: "ERROR DE CONEXIÓN",
-        clase: "border-red-200 bg-red-50 text-riesgo-critico",
-      }
-    : modoDemoFallback || estadoRealtime === "desconectado"
-    ? {
-        texto: modoDemoFallback
-          ? "MODO EJEMPLO · CONTRATOS"
-          : "REALTIME DESCONECTADO",
-        clase: "border-amber-200 bg-amber-50 text-amber-950",
-      }
+    ? { texto: "Sin conexión", clase: "border-red-200 bg-red-50 text-red-800" }
+    : modoDemoFallback
+    ? { texto: "Datos de ejemplo", clase: "border-amber-200 bg-amber-50 text-amber-900" }
     : estadoRealtime === "conectado"
-    ? {
-        texto: "MONITOREO EN VIVO",
-        clase: "border-emerald-200 bg-emerald-50/90 text-emerald-800",
-      }
-    : {
-        texto: "SINCRONIZANDO",
-        clase: "border-amber-200 bg-amber-50 text-amber-950",
-      };
+    ? { texto: "En vivo", clase: "border-emerald-200 bg-emerald-50 text-emerald-800" }
+    : estadoRealtime === "desconectado"
+    ? { texto: "Sin actualización en vivo", clase: "border-amber-200 bg-amber-50 text-amber-900" }
+    : { texto: "Conectando…", clase: "border-slate-200 bg-white text-slate-700" };
 
   const puedeAprobarDestacado = ticketDestacado
     ? puedeTransicionar(ticketDestacado.estado, "aprobado")
     : false;
-
-  const badgeRiesgoDestacado = ticketDestacado?.riesgo
-    ? BADGE_RIESGO[ticketDestacado.riesgo]
-    : null;
 
   const indiceEstadoDestacado = ticketDestacado
     ? PASOS_SEGUIMIENTO.indexOf(
@@ -540,362 +580,271 @@ export default function DashboardComunalPage() {
       )
     : -1;
 
+  const verifDestacado = ticketDestacado ? estadoVerificacion(ticketDestacado) : null;
+
   if (!autorizado && !errorCarga && !modoDemoFallback) {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className="min-h-screen flex items-center justify-center bg-surface-muted text-xs text-slate-500"
-      >
-        Verificando sesión municipal...
-      </div>
-    );
+    return <PantallaCargando texto="Verificando sesión municipal…" />;
   }
 
+  const botonCerrarSesion = (
+    <button
+      type="button"
+      onClick={handleCerrarSesion}
+      className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line-strong bg-white px-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 lg:w-full lg:border-slate-700 lg:bg-transparent lg:text-slate-200 lg:hover:bg-slate-800"
+    >
+      <LogOut className="h-4 w-4" aria-hidden="true" />
+      Cerrar sesión
+    </button>
+  );
+
   return (
-    <div className="min-h-screen flex bg-surface-muted text-ink">
+    <div className="flex min-h-screen bg-surface-muted text-ink">
       <aside className="hidden w-60 shrink-0 flex-col justify-between bg-navy text-white lg:flex">
-        <div className="p-5">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-600 bg-slate-800">
-              <Shield className="h-4 w-4 text-white" />
-            </div>
-            <span className="text-base font-bold tracking-tight">
-              GuardaRed
+        <div className="flex flex-1 flex-col p-5">
+          <Link href="/dashboard" className="flex min-h-11 items-center gap-2 text-base font-bold tracking-tight">
+            <span className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-600 bg-slate-800">
+              <Shield className="h-4 w-4 text-white" aria-hidden="true" />
             </span>
+            GuardaRed
+            <span className="text-sm font-medium text-slate-300">· Municipio</span>
           </Link>
 
-          <div className="mt-7">
-            <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-              ESPACIO DE TRABAJO
-            </p>
-            <p className="mt-1 text-sm font-bold text-white">Municipalidad</p>
-          </div>
-
-          <div className="mt-7">
-            <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-              MONITOREO
-            </p>
-            <nav className="mt-2.5 space-y-1 text-xs">
-              <div
-                aria-current="page"
-                className="flex items-center gap-2.5 rounded-lg bg-brand px-3 py-2.5 font-semibold text-white"
-              >
-                <LayoutGrid className="h-4 w-4" />
-                Vista comunal
-              </div>
-              {ticketDestacado && (
-                <Link
-                  href={`/ticket/${ticketDestacado.id}`}
-                  className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-slate-300 transition hover:bg-slate-800/70 hover:text-white"
-                >
-                  <FileText className="h-4 w-4" />
-                  Seguimiento ticket #{ticketDestacado.id}
-                </Link>
-              )}
+          <nav aria-label="Panel municipal" className="mt-7 space-y-1 text-sm">
+            <span
+              aria-current="page"
+              className="flex min-h-11 items-center gap-2.5 rounded-xl bg-brand px-3 font-semibold text-white"
+            >
+              <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+              Vista comunal
+            </span>
+            {ticketDestacado && (
               <Link
-                href="/"
-                className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-slate-300 transition hover:bg-slate-800/70 hover:text-white"
+                href={`/ticket/${ticketDestacado.id}`}
+                className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-slate-300 transition hover:bg-slate-800 hover:text-white"
               >
-                <ArrowLeftRight className="h-4 w-4" />
-                Cambiar perfil
+                <FileText className="h-4 w-4" aria-hidden="true" />
+                Página pública del #{ticketDestacado.id}
               </Link>
-              <button
-                type="button"
-                onClick={handleCerrarSesion}
-                className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-slate-300 transition hover:bg-slate-800/70 hover:text-white"
-              >
-                <LogOut className="h-4 w-4" />
-                Cerrar sesión
-              </button>
-            </nav>
-          </div>
+            )}
+          </nav>
 
-          <div className="mt-8 rounded-xl border border-slate-800 bg-slate-900/90 p-3.5">
-            <p className="text-[10px] font-bold tracking-wider text-amber-400 uppercase">
-              {modoDemoFallback ? "FALLBACK DEMO ACTIVO" : "ENTORNO OPERATIVO"}
+          <div className="mt-auto space-y-3 pt-8">
+            <p className="flex items-center gap-2 text-xs text-slate-300">
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full ${
+                  estadoRealtime === "conectado" && !errorCarga ? "bg-emerald-400" : "bg-amber-400"
+                }`}
+              />
+              {estadoConexionTexto}
             </p>
-            <p className="mt-1 text-xs text-slate-300">{estadoConexionTexto}</p>
+            {botonCerrarSesion}
           </div>
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col min-w-0">
-        <main className="mx-auto w-full max-w-[1360px] flex-1 space-y-4 p-5 sm:p-7">
-          <div className="flex items-center justify-end gap-2 lg:hidden">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              <ArrowLeftRight className="h-3.5 w-3.5" />
-              Cambiar perfil
-            </Link>
-            <button
-              type="button"
-              onClick={handleCerrarSesion}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Cerrar sesión
-            </button>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <main className="mx-auto w-full max-w-[1360px] flex-1 space-y-4 p-4 sm:p-6">
+          <div className="flex items-center justify-between gap-2 lg:hidden">
+            <span className="flex items-center gap-2 text-base font-bold tracking-tight">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-navy">
+                <Shield className="h-4 w-4 text-white" aria-hidden="true" />
+              </span>
+              GuardaRed
+            </span>
+            {botonCerrarSesion}
           </div>
-          <header className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-[11px] font-bold tracking-wider text-brand uppercase">
-                03 / MUNICIPALIDAD
-              </p>
-              <h1 className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">
-                Dashboard comunal
-              </h1>
-              <p className="text-xs text-slate-500">
-                Panel municipal
-              </p>
-            </div>
 
-            <div className={`rounded-xl border px-4 py-2.5 text-right ${badgeHeader.clase}`}>
-              <p className="text-[11px] font-bold tracking-wide uppercase">
-                {badgeHeader.texto}
-              </p>
-              <p className="text-[11px] opacity-85">
-                Aprobación humana antes del despacho
+          <header className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                Panel municipal
+              </h1>
+              <p className="text-sm text-slate-600">
+                Reportes de ramas en riesgo en tu comuna. Nada se despacha sin tu aprobación.
               </p>
             </div>
+            <span
+              role="status"
+              className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${badgeHeader.clase}`}
+            >
+              {badgeHeader.texto}
+            </span>
           </header>
 
           {errorCarga && (
             <section
               role="alert"
-              className="flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-riesgo-critico"
+              className="flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
             >
-              <AlertCircle className="h-4 w-4 shrink-0" />
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{errorCarga}</span>
             </section>
           )}
 
-          {/* 4 KPIs reales */}
-          <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
-              <p className="text-3xl font-bold text-slate-900">
-                {cargando ? "—" : kpis.detectados}
-              </p>
-              <p className="mt-1.5 text-xs text-slate-500">
-                Reportes activos abiertos
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
-              <p className="text-3xl font-bold text-slate-900">
-                {cargando ? "—" : kpis.despachados}
-              </p>
-              <p className="mt-1.5 text-xs text-slate-500">
-                Despachos aprobados
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
-              <p className="text-3xl font-bold text-slate-900">
-                {cargando ? "—" : kpis.oficios}
-              </p>
-              <p className="mt-1.5 text-xs text-slate-500">Oficios emitidos</p>
-            </div>
-            <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
-              <p className="text-3xl font-bold text-slate-900">
-                {cargando ? "—" : kpis.cerrados}
-              </p>
-              <p className="mt-1.5 text-xs text-slate-500">Tickets cerrados</p>
-            </div>
-          </section>
+          {criticosPorAprobar.length > 0 && (
+            <button
+              type="button"
+              onClick={() => seleccionar(criticosPorAprobar[0], true)}
+              className="flex w-full items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-left transition hover:bg-red-100"
+            >
+              <AlertTriangle className="h-5 w-5 shrink-0 text-riesgo-critico" aria-hidden="true" />
+              <span className="flex-1">
+                <span className="block text-sm font-bold text-red-900">
+                  {criticosPorAprobar.length === 1
+                    ? `El ticket #${criticosPorAprobar[0].id} es crítico y espera tu aprobación`
+                    : `${criticosPorAprobar.length} tickets críticos esperan tu aprobación`}
+                </span>
+                <span className="block text-xs text-red-800">
+                  Riesgo calculado con el video del vecino y el pronóstico de viento y lluvia a 72 h.
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-sm font-semibold text-red-900">
+                Revisar <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </button>
+          )}
 
-          <section className="rounded-xl border border-slate-200/90 bg-white px-5 py-3.5 shadow-2xs flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-600">
-              Tiempo promedio de resolución
-            </span>
-            <span className="text-sm font-bold text-slate-900">
-              {cargando ? "—" : tiempoPromedioResolucion}
-            </span>
-          </section>
-
-          <section className="rounded-xl border border-amber-200 bg-warning-soft px-5 py-3.5">
-            <p className="text-xs font-bold text-amber-900">
-              {criticosActivos > 0
-                ? `Priorización activa — ${criticosActivos} ${
-                    criticosActivos === 1 ? "punto crítico" : "puntos críticos"
-                  } en seguimiento`
-                : "Monitoreo meteorológico y de arbolado activo"}
-            </p>
-            <p className="mt-0.5 text-[11px] text-amber-800/80">
-              Cálculo de riesgo basado en análisis visual y pronóstico Open-Meteo
-              a 72 h
-            </p>
-          </section>
-
-          {/* GRID MAPA (7 cols) + TARJETA DETALLE Y FLUJO DE ESTADO (5 cols) */}
-          <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-            <div className="flex flex-col rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs xl:col-span-7">
-              <div className="mb-3">
-                <h2 className="text-sm font-bold text-slate-900">
-                  Mapa comunal
-                </h2>
-                <p className="text-xs text-slate-500">
-                  {cargando
-                    ? "Cargando reportes desde Supabase..."
-                    : ticketDestacado
-                    ? `Punto #${ticketDestacado.id} seleccionado · ${
-                        ticketDestacado.direccion ??
-                        `${ticketDestacado.lat.toFixed(4)}, ${ticketDestacado.lng.toFixed(4)}`
-                      }`
-                    : "Aún no hay tickets registrados en la base de datos"}
-                </p>
+          <section aria-label="Resumen" className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            {[
+              { valor: kpis.porAprobar, texto: "Por aprobar" },
+              { valor: kpis.enTerreno, texto: "En terreno" },
+              { valor: kpis.cerrados, texto: "Cerrados" },
+              { valor: kpis.oficios, texto: "Oficios emitidos" },
+              { valor: tiempoPromedioResolucion, texto: "Tiempo medio de resolución" },
+            ].map((k) => (
+              <div key={k.texto} className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
+                <p className="text-xl font-bold text-slate-900">{cargando ? "—" : k.valor}</p>
+                <p className="text-xs text-slate-600">{k.texto}</p>
               </div>
+            ))}
+          </section>
 
-              <div className="relative h-[470px] w-full overflow-hidden rounded-xl border border-slate-200">
-                <MapaComunal
-                  tickets={tickets}
-                  ticketActivo={ticketDestacado}
-                  onSelectTicket={(t) => {
-                    setErrorAprobar(null);
-                    setTicketActivoId(t.id);
-                  }}
-                  onAprobarDespacho={handleAprobarDespacho}
-                  aprobandoId={aprobandoId}
-                  errorAprobar={null}
-                />
-
-                {ticketDestacado && (
-                  <div className="pointer-events-none absolute bottom-4 left-1/2 z-[400] -translate-x-1/2">
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-[11px] font-bold text-white shadow-md">
-                      #{ticketDestacado.id} ·{" "}
-                      {badgeRiesgoDestacado
-                        ? `RIESGO ${badgeRiesgoDestacado.texto}`
-                        : ETIQUETA_ESTADO[ticketDestacado.estado].toUpperCase()}
-                    </span>
-                  </div>
+          <section className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
+            <div className="flex flex-col gap-4 xl:col-span-7">
+              <Card as="section" aria-labelledby="titulo-lista" className="p-0">
+                <div className="flex items-center justify-between px-5 pt-4 pb-2">
+                  <h2 id="titulo-lista" className="text-sm font-bold text-slate-900">
+                    Tickets por urgencia
+                  </h2>
+                  <span className="text-xs text-slate-600">{tickets.length} en total</span>
+                </div>
+                {cargando ? (
+                  <p role="status" className="px-5 pb-4 text-sm text-slate-600">
+                    Cargando tickets…
+                  </p>
+                ) : ticketsOrdenados.length === 0 ? (
+                  <p className="px-5 pb-4 text-sm text-slate-600">
+                    Aún no hay reportes en tu comuna.
+                  </p>
+                ) : (
+                  <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100">
+                    {ticketsOrdenados.map((t) => {
+                      const activo = ticketDestacado?.id === t.id;
+                      const espera = t.estado === "analizado";
+                      const terminado = t.estado === "cerrado" || t.estado === "descartado";
+                      return (
+                        <li key={t.id}>
+                          <button
+                            type="button"
+                            aria-pressed={activo}
+                            onClick={() => seleccionar(t, true)}
+                            className={`flex min-h-12 w-full items-center gap-3 px-5 py-2.5 text-left transition ${
+                              activo
+                                ? "bg-blue-50"
+                                : terminado
+                                  ? "bg-slate-50 hover:bg-slate-100"
+                                  : "hover:bg-slate-50"
+                            }`}
+                          >
+                            <RiskBadge nivel={t.riesgo} className="w-28 justify-center" />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-semibold text-slate-900">
+                                #{t.id} · {t.direccion ?? `${t.lat.toFixed(4)}, ${t.lng.toFixed(4)}`}
+                              </span>
+                              <span
+                                className={`block text-xs ${
+                                  espera ? "font-semibold text-brand" : "text-slate-600"
+                                }`}
+                              >
+                                {etiquetaSituacion(t)}
+                              </span>
+                            </span>
+                            <ChevronRight
+                              className={`h-4 w-4 shrink-0 ${activo ? "text-brand" : "text-slate-500"}`}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 )}
-              </div>
+              </Card>
 
-              <div className="mt-3 flex flex-wrap items-center gap-4 text-[11px] text-slate-500">
-                <span className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-riesgo-critico" />
-                  Crítico
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-riesgo-medio" />
-                  Medio
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-riesgo-bajo" />
-                  Bajo
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-riesgo-pendiente" />
-                  Sin evaluar
-                </span>
-              </div>
+              <Card as="section" aria-labelledby="titulo-mapa">
+                <div className="mb-3 flex items-start justify-between gap-2">
+                  <div>
+                    <h2 id="titulo-mapa" className="text-sm font-bold text-slate-900">
+                      Mapa comunal
+                    </h2>
+                    <p className="text-xs text-slate-600">
+                      Toca un punto para ver su detalle.
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    className="min-h-9 px-3 text-xs"
+                    onClick={() => setVerTodos((n) => n + 1)}
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Ver todos
+                  </Button>
+                </div>
+
+                <div className="relative h-72 w-full overflow-hidden rounded-xl border border-slate-200 sm:h-[420px]">
+                  <MapaComunal
+                    tickets={tickets}
+                    ticketActivo={ticketDestacado}
+                    onSelectTicket={(t) => seleccionar(t, false)}
+                    enfoque={enfoque}
+                    verTodos={verTodos}
+                  />
+                </div>
+
+                <ul aria-label="Leyenda" className="mt-3 flex flex-wrap items-center gap-4 text-xs text-slate-600">
+                  {[
+                    ["bg-riesgo-critico", "Crítico"],
+                    ["bg-riesgo-medio", "Medio"],
+                    ["bg-riesgo-bajo", "Bajo"],
+                    ["bg-riesgo-pendiente", "Sin evaluar"],
+                  ].map(([clase, texto]) => (
+                    <li key={texto} className="flex items-center gap-1.5">
+                      <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ring-1 ring-slate-900/40 ${clase}`} />
+                      {texto}
+                    </li>
+                  ))}
+                </ul>
+              </Card>
             </div>
 
-            {/* COLUMNA DERECHA: TARJETA DE DETALLE + FLUJO DEL TICKET */}
             <div className="flex flex-col gap-4 xl:col-span-5">
-              {/* 1. Tarjeta lateral de detalle del ticket */}
-              <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-3.5">
+              <Card as="section" aria-labelledby="titulo-detalle" className="space-y-3.5">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-[10px] font-bold tracking-wider text-brand uppercase">
-                      DETALLE DEL PUNTO SELECCIONADO
-                    </p>
-                    <h2 className="text-base font-bold text-slate-900">
-                      {ticketDestacado
-                        ? `Ticket #${ticketDestacado.id} · ${
-                            ETIQUETA_ESTADO[ticketDestacado.estado]
-                          }`
-                        : "Sin ticket seleccionado"}
-                    </h2>
-                  </div>
-
-                  {badgeRiesgoDestacado && (
-                    <span
-                      className={`${badgeRiesgoDestacado.clase} rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase`}
-                    >
-                      {badgeRiesgoDestacado.texto}
-                    </span>
-                  )}
+                  <h2 id="titulo-detalle" className="text-base font-bold text-slate-900">
+                    {ticketDestacado
+                      ? `Ticket #${ticketDestacado.id} · ${etiquetaSituacion(ticketDestacado)}`
+                      : "Sin ticket seleccionado"}
+                  </h2>
+                  {ticketDestacado && <RiskBadge nivel={ticketDestacado.riesgo} />}
                 </div>
 
                 {ticketDestacado ? (
                   <>
-                    {ticketDestacado.foto_antes_url && (
-                      <div className="h-36 w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={ticketDestacado.foto_antes_url}
-                          alt={`Evidencia visual del ticket #${ticketDestacado.id}`}
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                    )}
-
-                    <p className="text-xs text-slate-600">
-                      {ticketDestacado.direccion ??
-                        `${ticketDestacado.lat.toFixed(4)}, ${ticketDestacado.lng.toFixed(4)}`}
-                    </p>
-
-                    <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-slate-50 p-3 text-xs">
-                      <div className="space-y-0.5">
-                        <span className="flex items-center gap-1 text-[10px] font-semibold text-slate-400 uppercase">
-                          <Sparkles className="h-3 w-3 text-brand" />
-                          Análisis IA
-                        </span>
-                        <p className="font-semibold text-slate-800">
-                          {ticketDestacado.analisis
-                            ? `${
-                                ETIQUETA_CONTACTO[
-                                  ticketDestacado.analisis.contacto
-                                ]
-                              } (${Math.round(
-                                ticketDestacado.analisis.confianza * 100
-                              )}%)`
-                            : "Pendiente"}
-                        </p>
-                        {ticketDestacado.analisis && (
-                          <p className="text-[11px] text-slate-500">
-                            {
-                              ETIQUETA_LINEA[
-                                ticketDestacado.analisis.tipo_linea
-                              ]
-                            }
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="space-y-0.5">
-                        <span className="flex items-center gap-1 text-[10px] font-semibold text-slate-400 uppercase">
-                          <Wind className="h-3 w-3 text-amber-600" />
-                          Clima (72 h)
-                        </span>
-                        <p className="font-semibold text-slate-800">
-                          {ticketDestacado.clima?.rafaga_max_kmh != null
-                            ? `Ráfaga ${Math.round(
-                                ticketDestacado.clima.rafaga_max_kmh
-                              )} km/h`
-                            : "—"}
-                        </p>
-                        <p className="text-[11px] text-slate-500">
-                          {ticketDestacado.jurisdiccion === "municipal"
-                            ? "Jurisdicción municipal"
-                            : ticketDestacado.jurisdiccion === "electrica"
-                            ? "Contratista eléctrica"
-                            : "Jurisdicción pendiente"}
-                        </p>
-                      </div>
-                    </div>
-
-                    {ticketDestacado.analisis?.descripcion && (
-                      <p className="text-xs leading-relaxed text-slate-600">
-                        {ticketDestacado.analisis.descripcion}
-                      </p>
-                    )}
-
                     {errorAprobar && (
                       <p
                         role="alert"
-                        className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-riesgo-critico"
+                        className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800"
                       >
                         {errorAprobar}
                       </p>
@@ -904,64 +853,149 @@ export default function DashboardComunalPage() {
                     {avisoAnalisis && (
                       <p
                         role="status"
-                        className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700"
+                        className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800"
                       >
                         {avisoAnalisis}
                       </p>
                     )}
 
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      {puedeAprobarDestacado ? (
-                        <button
-                          type="button"
-                          disabled={aprobandoId === ticketDestacado.id}
-                          onClick={() =>
-                            handleAprobarDespacho(ticketDestacado.id)
-                          }
-                          className="flex-1 rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-brand-hover disabled:opacity-50"
+                    {puedeAprobarDestacado ? (
+                      <Button
+                        className="w-full"
+                        disabled={aprobandoId === ticketDestacado.id}
+                        onClick={() => handleAprobarDespacho(ticketDestacado.id)}
+                      >
+                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                        {aprobandoId === ticketDestacado.id
+                          ? "Aprobando despacho…"
+                          : "Aprobar despacho"}
+                      </Button>
+                    ) : ticketDestacado.estado === "recibido" ? (
+                      <Button
+                        variant="secondary"
+                        className="w-full"
+                        disabled={reintentandoAnalisisId === ticketDestacado.id}
+                        onClick={() => handleReintentarAnalisis(ticketDestacado.id)}
+                      >
+                        <RefreshCw
+                          className={`h-4 w-4 ${
+                            reintentandoAnalisisId === ticketDestacado.id ? "animate-spin" : ""
+                          }`}
+                          aria-hidden="true"
+                        />
+                        {reintentandoAnalisisId === ticketDestacado.id
+                          ? "Reintentando análisis…"
+                          : "Reintentar análisis"}
+                      </Button>
+                    ) : null}
+
+                    {ticketDestacado.estado === "despachado" &&
+                      verifDestacado !== "sin_foto" && (
+                        <p
+                          role="status"
+                          className={`rounded-xl border px-3 py-2 text-sm ${
+                            verifDestacado === "rechazada"
+                              ? "border-red-200 bg-red-50 text-red-800"
+                              : "border-amber-200 bg-amber-50 text-amber-900"
+                          }`}
                         >
-                          {aprobandoId === ticketDestacado.id
-                            ? "Aprobando despacho..."
-                            : "Aprobar despacho"}
-                        </button>
-                      ) : ticketDestacado.estado === "recibido" ? (
-                        <button
-                          type="button"
-                          disabled={reintentandoAnalisisId === ticketDestacado.id}
-                          onClick={() =>
-                            handleReintentarAnalisis(ticketDestacado.id)
-                          }
-                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-amber-700 disabled:opacity-50"
-                        >
-                          <RefreshCw
-                            className={`h-3.5 w-3.5 ${
-                              reintentandoAnalisisId === ticketDestacado.id
-                                ? "animate-spin"
-                                : ""
-                            }`}
-                          />
-                          {reintentandoAnalisisId === ticketDestacado.id
-                            ? "Reintentando análisis..."
-                            : "Reintentar análisis"}
-                        </button>
-                      ) : (
-                        <div className="flex-1 rounded-xl bg-emerald-50 px-3 py-2.5 text-center text-xs font-semibold text-emerald-700">
-                          Estado actual: {ETIQUETA_ESTADO[ticketDestacado.estado]}
-                        </div>
+                          <span className="font-semibold">{TEXTO_VERIFICACION[verifDestacado!]}.</span>{" "}
+                          {verifDestacado === "rechazada"
+                            ? ticketDestacado.verificacion?.descripcion
+                            : "Se cierra solo cuando se confirme el despeje."}
+                        </p>
                       )}
 
-                      {ticketDestacado.oficio_url && (
-                        <a
-                          href={ticketDestacado.oficio_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                          Oficio PDF
-                        </a>
-                      )}
-                    </div>
+                    {(ticketDestacado.foto_antes_url || ticketDestacado.foto_despues_url) && (
+                      <div className="grid grid-cols-2 gap-2">
+                        {ticketDestacado.foto_antes_url && (
+                          <figure className={ticketDestacado.foto_despues_url ? "" : "col-span-2"}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={ticketDestacado.foto_antes_url}
+                              alt={`Foto del reporte #${ticketDestacado.id}, antes de la poda`}
+                              className="h-36 w-full rounded-xl border border-slate-200 bg-slate-100 object-cover"
+                            />
+                            <figcaption className="mt-1 text-xs text-slate-600">Antes</figcaption>
+                          </figure>
+                        )}
+                        {ticketDestacado.foto_despues_url && (
+                          <figure>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={ticketDestacado.foto_despues_url}
+                              alt={`Foto del ticket #${ticketDestacado.id} después de la poda`}
+                              className="h-36 w-full rounded-xl border border-slate-200 bg-slate-100 object-cover"
+                            />
+                            <figcaption className="mt-1 text-xs text-slate-600">
+                              Después {verifDestacado === "verificada" ? "· verificada" : "· en revisión"}
+                            </figcaption>
+                          </figure>
+                        )}
+                      </div>
+                    )}
+
+                    <p className="text-sm text-slate-700">
+                      {ticketDestacado.direccion ??
+                        `${ticketDestacado.lat.toFixed(4)}, ${ticketDestacado.lng.toFixed(4)}`}
+                    </p>
+
+                    <dl className="grid grid-cols-2 gap-2.5 rounded-xl bg-slate-50 p-3 text-sm">
+                      <div className="space-y-0.5">
+                        <dt className="flex items-center gap-1 text-xs font-semibold text-slate-600">
+                          <ScanSearch className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                          Análisis del video
+                        </dt>
+                        <dd className="font-semibold text-slate-900">
+                          {ticketDestacado.analisis
+                            ? `${ETIQUETA_CONTACTO[ticketDestacado.analisis.contacto]} (${Math.round(
+                                ticketDestacado.analisis.confianza * 100
+                              )}%)`
+                            : "Pendiente"}
+                        </dd>
+                        {ticketDestacado.analisis && (
+                          <dd className="text-xs text-slate-600">
+                            {ETIQUETA_LINEA[ticketDestacado.analisis.tipo_linea]}
+                          </dd>
+                        )}
+                      </div>
+                      <div className="space-y-0.5">
+                        <dt className="flex items-center gap-1 text-xs font-semibold text-slate-600">
+                          <Wind className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
+                          Pronóstico 72 h
+                        </dt>
+                        <dd className="font-semibold text-slate-900">
+                          {ticketDestacado.clima?.rafaga_max_kmh != null
+                            ? `Ráfaga ${Math.round(ticketDestacado.clima.rafaga_max_kmh)} km/h`
+                            : "—"}
+                        </dd>
+                        <dd className="text-xs text-slate-600">
+                          {ticketDestacado.jurisdiccion === "municipal"
+                            ? "Le toca al municipio"
+                            : ticketDestacado.jurisdiccion === "electrica"
+                            ? "Le toca a la eléctrica"
+                            : "Responsable por definir"}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    {ticketDestacado.analisis?.descripcion && (
+                      <p className="text-sm leading-relaxed text-slate-700">
+                        {ticketDestacado.analisis.descripcion}
+                      </p>
+                    )}
+
+                    {ticketDestacado.oficio_url && (
+                      <a
+                        href={ticketDestacado.oficio_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={clasesBoton("secondary", "w-full")}
+                      >
+                        <Download className="h-4 w-4" aria-hidden="true" />
+                        Descargar oficio (PDF)
+                      </a>
+                    )}
 
                     {(ticketDestacado.estado === "aprobado" ||
                       llamadaActivaTicketId === ticketDestacado.id) && (
@@ -969,38 +1003,30 @@ export default function DashboardComunalPage() {
                         ticketId={ticketDestacado.id}
                         apiUrl={API_URL}
                         onEstadoChange={(activa) =>
-                          setLlamadaActivaTicketId(
-                            activa ? ticketDestacado.id : null
-                          )
+                          setLlamadaActivaTicketId(activa ? ticketDestacado.id : null)
                         }
                       />
                     )}
 
                     {ticketDestacado.estado === "aprobado" && (
-                      <div className="space-y-2 pt-1">
-                        <button
-                          type="button"
+                      <div className="space-y-2">
+                        <Button
+                          variant="secondary"
+                          className="w-full"
                           disabled={llamandoId === ticketDestacado.id}
-                          onClick={() =>
-                            handleReintentarLlamada(ticketDestacado.id)
-                          }
-                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-50"
+                          onClick={() => handleReintentarLlamada(ticketDestacado.id)}
                         >
-                          <PhoneCall className="h-3.5 w-3.5 text-brand" />
+                          <PhoneCall className="h-4 w-4 text-brand" aria-hidden="true" />
                           {llamandoId === ticketDestacado.id
-                            ? "Reintentando llamada..."
+                            ? "Reintentando llamada…"
                             : "Reintentar llamada"}
-                        </button>
+                        </Button>
 
                         {resultadoLlamada &&
                           resultadoLlamada.ticketId === ticketDestacado.id && (
                             <p
-                              role={
-                                resultadoLlamada.tipo === "error"
-                                  ? "alert"
-                                  : "status"
-                              }
-                              className={`rounded-lg border px-3 py-2 text-xs font-medium ${
+                              role={resultadoLlamada.tipo === "error" ? "alert" : "status"}
+                              className={`rounded-xl border px-3 py-2 text-sm font-medium ${
                                 resultadoLlamada.tipo === "ok"
                                   ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                                   : "border-amber-200 bg-amber-50 text-amber-900"
@@ -1013,118 +1039,81 @@ export default function DashboardComunalPage() {
                     )}
                   </>
                 ) : (
-                  <p className="text-xs text-slate-500">
-                    Selecciona un marcador en el mapa para inspeccionar su
-                    evidencia, clima y aprobar su despacho.
+                  <p className="text-sm text-slate-600">
+                    Elige un ticket de la lista o del mapa para ver su evidencia y aprobar su despacho.
                   </p>
                 )}
-              </div>
+              </Card>
 
-              {/* 2. Checklist de estado del ticket */}
-              <div className="flex-1 rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-slate-900">
-                    Progreso del ticket
-                  </h2>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-brand">
-                    <ListChecks className="h-3.5 w-3.5" />
-                    Flujo operativo
-                  </span>
-                </div>
+              <Card as="section" aria-labelledby="titulo-progreso">
+                <h2 id="titulo-progreso" className="text-sm font-bold text-slate-900">
+                  Progreso del ticket
+                </h2>
 
                 {ticketDestacado ? (
                   ticketDestacado.estado === "descartado" ? (
-                    <div className="mt-3.5 space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
-                      <p className="font-bold">
-                        {ETIQUETA_ESTADO.descartado}
-                      </p>
-                      <p>
-                        Recibido el{" "}
-                        {formatearFechaHoraSantiago(ticketDestacado.created_at)}
-                      </p>
-                      <p>
-                        Última actualización ·{" "}
-                        {formatearFechaHoraSantiago(ticketDestacado.updated_at)}
-                      </p>
+                    <div className="mt-3.5 space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
+                      <p className="font-bold">{ETIQUETA_ESTADO.descartado}</p>
+                      <p>Recibido el {formatearFechaHoraSantiago(ticketDestacado.created_at)}</p>
+                      <p>Última actualización: {formatearFechaHoraSantiago(ticketDestacado.updated_at)}</p>
                     </div>
                   ) : (
-                    <ol className="mt-3.5 space-y-2.5">
-                      {PASOS_SEGUIMIENTO.map(
-                        (paso: EstadoTicket, idx: number) => {
-                          const completado = idx <= indiceEstadoDestacado;
-                          const esActual = idx === indiceEstadoDestacado;
-                          const marcaTiempo =
-                            paso === "recibido"
-                              ? formatearFechaHoraSantiago(
-                                  ticketDestacado.created_at
-                                )
-                              : esActual
-                              ? `Última actualización · ${formatearFechaHoraSantiago(
-                                  ticketDestacado.updated_at
-                                )}`
-                              : null;
+                    <ol className="mt-3.5 space-y-2">
+                      {PASOS_SEGUIMIENTO.map((paso: EstadoTicket, idx: number) => {
+                        const completado = idx <= indiceEstadoDestacado;
+                        const esActual = idx === indiceEstadoDestacado;
+                        const marcaTiempo =
+                          paso === "recibido"
+                            ? formatearFechaHoraSantiago(ticketDestacado.created_at)
+                            : esActual
+                            ? formatearFechaHoraSantiago(ticketDestacado.updated_at)
+                            : null;
 
-                          return (
-                            <li
-                              key={paso}
-                              aria-current={esActual ? "step" : undefined}
-                              className={`flex items-start gap-2.5 rounded-xl border p-3 ${
-                                completado
-                                  ? "border-slate-200 bg-slate-50/70"
-                                  : "border-slate-200/70 bg-white"
-                              }`}
-                            >
-                              <span className="sr-only">
-                                {completado ? "completado" : "pendiente"}
-                              </span>
-                              {completado ? (
-                                <CheckCircle2
-                                  className={`mt-0.5 h-4 w-4 shrink-0 ${
-                                    esActual
-                                      ? "text-brand"
-                                      : "text-emerald-600"
-                                  }`}
-                                />
-                              ) : (
-                                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-                              )}
-                              <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-center justify-between gap-1">
-                                  <p
-                                    className={`text-xs font-semibold ${
-                                      completado ? "text-slate-800" : "text-slate-600"
-                                    }`}
-                                  >
-                                    {ETIQUETA_ESTADO[paso]}
-                                  </p>
-                                  {marcaTiempo && (
-                                    <span className="text-[10px] font-semibold text-brand">
-                                      {marcaTiempo}
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="mt-0.5 text-[11px] text-slate-500">
-                                  {completado
-                                    ? describirPasoFlujo(paso, ticketDestacado)
-                                    : "Pendiente"}
+                        return (
+                          <li
+                            key={paso}
+                            aria-current={esActual ? "step" : undefined}
+                            className={`flex items-start gap-2.5 rounded-xl border p-3 ${
+                              esActual ? "border-blue-200 bg-blue-50/60" : "border-slate-200 bg-white"
+                            }`}
+                          >
+                            <span className="sr-only">{completado ? "Completado:" : "Pendiente:"}</span>
+                            {completado ? (
+                              <CheckCircle2
+                                className={`mt-0.5 h-4 w-4 shrink-0 ${esActual ? "text-brand" : "text-emerald-700"}`}
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center justify-between gap-1">
+                                <p className={`text-sm font-semibold ${completado ? "text-slate-900" : "text-slate-600"}`}>
+                                  {ETIQUETA_ESTADO[paso]}
                                 </p>
+                                {marcaTiempo && (
+                                  <span className="text-xs text-slate-600">{marcaTiempo}</span>
+                                )}
                               </div>
-                            </li>
-                          );
-                        }
-                      )}
+                              {completado && (
+                                <p className="mt-0.5 text-xs text-slate-600">
+                                  {describirPasoFlujo(paso, ticketDestacado)}
+                                </p>
+                              )}
+                            </div>
+                          </li>
+                        );
+                      })}
                     </ol>
                   )
                 ) : (
-                  <p className="mt-3 text-xs text-slate-500">
-                    Sin eventos registrados todavía.
-                  </p>
+                  <p className="mt-3 text-sm text-slate-600">Sin eventos registrados todavía.</p>
                 )}
-              </div>
+              </Card>
             </div>
           </section>
 
-          <footer className="flex items-center justify-between pt-2 text-[11px] text-slate-400">
+          <footer className="flex items-center justify-between pt-2 text-xs text-slate-600 lg:hidden">
             <span>GuardaRed · Panel municipal</span>
             <span>{estadoConexionTexto}</span>
           </footer>

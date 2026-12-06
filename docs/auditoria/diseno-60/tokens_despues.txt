@@ -1,0 +1,33 @@
+tokens del proyecto: 76
+paleta Tailwind por defecto: 320
+hex sueltos en clases: 0
+--- familias de la paleta por defecto más usadas
+    199 slate
+     45 amber
+     36 emerald
+     33 red
+      7 blue
+--- tamaños de texto
+     70 text-sm
+     58 text-xs
+      8 text-base
+      4 text-xl
+      4 text-lg
+      2 text-2xl
+      1 text-4xl
+      1 text-[42px]
+      1 text-3xl
+--- radios
+     49 rounded-xl
+     22 rounded-2xl
+      8 rounded-full
+      6 rounded-lg
+      3 rounded-md
+--- sombras
+      9 shadow-2xs
+      2 shadow-xs
+--- texto slate-400 (falla AA sobre blanco)
+0
+--- estilos de foco declarados
+      2 focus:border-brand
+--- outline-none / focus:outline-none

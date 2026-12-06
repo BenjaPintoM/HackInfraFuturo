@@ -3,6 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   CheckCircle2,
   Clock,
@@ -17,13 +18,19 @@ import {
   Star,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+import { Button, RiskBadge, clasesBoton } from "@/components/ui";
 import {
   PASOS_SEGUIMIENTO,
   ETIQUETA_ESTADO,
   type TicketPublico,
   type EstadoTicket,
-  type NivelRiesgo,
 } from "@/contracts/typescript/contrato";
+import { estadoVerificacion, type EstadoVerificacion } from "@/lib/verificacion";
+
+const MapaUbicacion = dynamic(() => import("@/components/MapaUbicacion"), {
+  ssr: false,
+  loading: () => <div className="h-full w-full animate-pulse bg-slate-100" />,
+});
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const WHATSAPP_NUMBER = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "";
@@ -33,11 +40,30 @@ const WHATSAPP_TEXTO =
 
 type EstadoCarga = "cargando" | "ok" | "no_encontrado" | "error";
 
-const ETIQUETA_RIESGO: Record<NivelRiesgo, { texto: string; clase: string }> = {
-  critico: { texto: "Riesgo crítico", clase: "bg-riesgo-critico text-white" },
-  medio: { texto: "Riesgo medio", clase: "bg-riesgo-medio text-slate-950" },
-  bajo: { texto: "Riesgo bajo", clase: "bg-riesgo-bajo text-white" },
-};
+/** Qué pasa ahora con el reporte, en palabras del vecino. */
+function textoQueSigue(
+  estado: EstadoTicket,
+  verificacion: EstadoVerificacion
+): string {
+  switch (estado) {
+    case "recibido":
+      return "Estamos revisando tu video para estimar el riesgo. Suele tardar unos minutos.";
+    case "analizado":
+      return "La municipalidad está revisando el riesgo para decidir el envío de una cuadrilla de poda.";
+    case "aprobado":
+      return "La municipalidad aprobó el despacho. Estamos coordinando con la empresa de poda.";
+    case "despachado":
+      if (verificacion === "en_verificacion")
+        return "La cuadrilla subió la foto del trabajo terminado. Estamos verificando que el despeje quedó bien.";
+      if (verificacion === "rechazada")
+        return "La foto del trabajo no confirmó el despeje. La cuadrilla debe volver a revisar el lugar.";
+      return "Una cuadrilla va en camino o está trabajando en el lugar.";
+    case "cerrado":
+      return "El despeje fue verificado con fotografía. Gracias por avisar.";
+    case "descartado":
+      return "No pudimos confirmar el riesgo con el video enviado.";
+  }
+}
 
 function formatearFechaSantiago(iso: string): string {
   return new Date(iso).toLocaleString("es-CL", {
@@ -54,9 +80,18 @@ function construirUrlWhatsapp(): string | null {
 }
 
 function SeguimientoTicketContenido() {
-  const router = useRouter();
   const params = useParams<{ id: string }>();
   const rawId = Array.isArray(params?.id) ? params.id[0] : params?.id ?? "";
+  return (
+    <>
+      {/^\d+$/.test(rawId) && <title>{`Ticket #${rawId} · GuardaRed`}</title>}
+      <SeguimientoTicket rawId={rawId} />
+    </>
+  );
+}
+
+function SeguimientoTicket({ rawId }: { rawId: string }) {
+  const router = useRouter();
   const ticketId = Number(rawId);
   const [otroTicketId, setOtroTicketId] = useState("");
   const [fotoError, setFotoError] = useState(false);
@@ -122,7 +157,7 @@ function SeguimientoTicketContenido() {
         <main
           role="status"
           aria-live="polite"
-          className="flex flex-1 items-center justify-center px-5 text-sm text-slate-500"
+          className="flex flex-1 items-center justify-center px-5 text-sm text-slate-600"
         >
           Consultando estado del ticket #{rawId}...
         </main>
@@ -136,19 +171,16 @@ function SeguimientoTicketContenido() {
         <Navbar />
         <main className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center px-5 py-12 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-100 text-riesgo-critico">
-            <ShieldAlert className="h-6 w-6" />
+            <ShieldAlert className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="mt-4 text-xl font-bold text-slate-900">
             No encontramos el ticket #{rawId}
           </h1>
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-2 text-sm text-slate-600">
             Verifica el número que recibiste en el mensaje de WhatsApp o envía
             un nuevo reporte si el riesgo persiste.
           </p>
-          <Link
-            href="/"
-            className="mt-6 rounded-xl bg-brand px-6 py-3 text-sm font-semibold text-white transition hover:bg-brand-hover"
-          >
+          <Link href="/" className={clasesBoton("primary", "mt-6 px-6")}>
             Buscar otro ticket
           </Link>
         </main>
@@ -162,31 +194,26 @@ function SeguimientoTicketContenido() {
         <Navbar />
         <main className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center px-5 py-12 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
-            <WifiOff className="h-6 w-6" />
+            <WifiOff className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="mt-4 text-xl font-bold text-slate-900">
             No pudimos consultar el estado ahora
           </h1>
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-2 text-sm text-slate-600">
             El servicio de seguimiento no respondió en este momento. Intenta
             nuevamente en unos segundos.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
+            <Button
               onClick={() => {
                 setEstadoCarga("cargando");
                 setReintento((n) => n + 1);
               }}
-              className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-hover"
             >
-              <RefreshCw className="h-4 w-4" />
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
               Reintentar
-            </button>
-            <Link
-              href="/"
-              className="rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
+            </Button>
+            <Link href="/" className={clasesBoton("secondary")}>
               Volver al inicio
             </Link>
           </div>
@@ -199,9 +226,12 @@ function SeguimientoTicketContenido() {
   const indicePasoActual = PASOS_SEGUIMIENTO.indexOf(
     ticket.estado as (typeof PASOS_SEGUIMIENTO)[number]
   );
-  const badgeRiesgo = ticket.riesgo ? ETIQUETA_RIESGO[ticket.riesgo] : null;
-  const puntosGanados = ticket.puntos_otorgados ?? 0;
   const whatsappHref = construirUrlWhatsapp();
+  const verificacion = estadoVerificacion(ticket);
+  const puntosGanados = ticket.puntos_otorgados ?? 0;
+  const descripcionLugar =
+    ticket.direccion ??
+    `Coordenadas ${ticket.lat.toFixed(4)}, ${ticket.lng.toFixed(4)}`;
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-ink">
@@ -211,7 +241,7 @@ function SeguimientoTicketContenido() {
         {avisoConexion && (
           <div
             role="status"
-            className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900"
+            className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-1 text-sm text-amber-900"
           >
             <span>
               Sin conexión momentánea. Mostrando la última actualización
@@ -220,42 +250,64 @@ function SeguimientoTicketContenido() {
             <button
               type="button"
               onClick={() => setReintento((n) => n + 1)}
-              className="font-semibold underline hover:text-amber-950"
+              className="inline-flex min-h-11 items-center px-2 font-semibold underline hover:text-amber-950"
             >
               Reintentar
             </button>
           </div>
         )}
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+          <div className="p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-[11px] font-bold tracking-wider text-brand uppercase">
-                SEGUIMIENTO CIUDADANO
+              <p className="text-xs font-medium text-slate-600">
+                Seguimiento de tu reporte
               </p>
               <h1 className="mt-0.5 text-2xl font-bold text-slate-900">
                 Ticket #{ticket.id}
               </h1>
             </div>
 
-            {badgeRiesgo && !esDescartado && (
-              <span
-                className={`${badgeRiesgo.clase} rounded-full px-3 py-1 text-xs font-bold`}
-              >
-                {badgeRiesgo.texto}
-              </span>
+            {ticket.riesgo && !esDescartado && (
+              <RiskBadge nivel={ticket.riesgo} className="px-3 py-1 text-xs" />
             )}
           </div>
 
-          <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-600">
-            <MapPin className="h-4 w-4 shrink-0 text-slate-400" />
-            {ticket.direccion ??
-              `Coordenadas ${ticket.lat.toFixed(4)}, ${ticket.lng.toFixed(4)}`}
+          <div
+            role="status"
+            className={`mt-4 rounded-xl px-4 py-3 text-sm ${
+              ticket.estado === "cerrado"
+                ? "bg-emerald-50 text-emerald-900"
+                : verificacion === "rechazada" || esDescartado
+                  ? "bg-warning-soft text-amber-950"
+                  : "bg-blue-50 text-slate-800"
+            }`}
+          >
+            <p className="font-semibold">{ETIQUETA_ESTADO[ticket.estado]}</p>
+            <p className="mt-0.5">{textoQueSigue(ticket.estado, verificacion)}</p>
+          </div>
+
+          <p className="mt-4 flex items-center gap-1.5 text-sm text-slate-700">
+            <MapPin className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+            {descripcionLugar}
           </p>
 
-          <p className="mt-1.5 text-[11px] text-slate-400">
+          <p className="mt-1.5 text-xs text-slate-600">
             Reportado el {formatearFechaSantiago(ticket.created_at)}
           </p>
+          </div>
+
+          <div className="h-48 border-y border-slate-200 sm:h-56">
+            <MapaUbicacion
+              lat={ticket.lat}
+              lng={ticket.lng}
+              riesgo={esDescartado ? null : ticket.riesgo}
+              descripcion={descripcionLugar}
+            />
+          </div>
+
+          <div className="px-6 pb-6">
 
           <form
             onSubmit={(e) => {
@@ -266,55 +318,54 @@ function SeguimientoTicketContenido() {
                 router.push(`/ticket/${limpio}`);
               }
             }}
-            className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3.5"
+            className="mt-4 flex flex-wrap items-center gap-2"
           >
-            <label htmlFor="buscar-otro-ticket" className="text-xs font-medium text-slate-500">
+            <label htmlFor="buscar-otro-ticket" className="text-sm font-medium text-slate-700">
               Consultar otro ticket:
             </label>
             <input
               id="buscar-otro-ticket"
               type="text"
               inputMode="numeric"
+              autoComplete="off"
               value={otroTicketId}
               onChange={(e) => setOtroTicketId(e.target.value)}
               placeholder="Ej. 4092"
-              className="w-28 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 focus:border-brand focus:outline-none"
+              className="min-h-11 w-28 rounded-xl border border-line-strong px-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-brand"
             />
-            <button
-              type="submit"
-              className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
-            >
+            <Button type="submit" variant="secondary">
               Ir a ticket
-            </button>
+            </Button>
           </form>
+          </div>
         </section>
 
         {esDescartado ? (
           <section className="rounded-2xl border border-amber-200 bg-amber-50 p-6 space-y-4">
             <div className="flex items-start gap-3">
-              <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 mt-0.5" />
+              <AlertTriangle className="h-5 w-5 shrink-0 text-amber-700 mt-0.5" aria-hidden="true" />
               <div className="space-y-2">
                 <h2 className="text-base font-bold text-amber-950">
                   Reporte descartado por validación automática
                 </h2>
-                <p className="text-xs leading-relaxed text-amber-900">
+                <p className="text-sm leading-relaxed text-amber-900">
                   No logramos identificar con claridad vegetación cercana a un
                   tendido eléctrico en el video enviado, o el archivo no pudo
                   procesarse.
                 </p>
-                <p className="text-xs font-medium text-amber-950">
+                <p className="text-sm font-medium text-amber-950">
                   Si el riesgo sigue presente, vuelve a enviarnos un video
                   donde se vean juntos los cables y las ramas desde WhatsApp.
                 </p>
               </div>
             </div>
 
-            <ol className="space-y-2.5 border-t border-amber-200/80 pt-3.5 text-xs">
-              <li className="flex items-center justify-between text-amber-900">
+            <ol className="space-y-2.5 border-t border-amber-200/80 pt-3.5 text-sm">
+              <li className="flex flex-wrap items-center justify-between gap-x-3 text-amber-900">
                 <span className="font-semibold">1. Reporte recibido</span>
                 <span>{formatearFechaSantiago(ticket.created_at)}</span>
               </li>
-              <li className="flex items-center justify-between text-amber-950">
+              <li className="flex flex-wrap items-center justify-between gap-x-3 text-amber-950">
                 <span className="font-semibold">
                   2. {ETIQUETA_ESTADO.descartado}
                 </span>
@@ -328,22 +379,19 @@ function SeguimientoTicketContenido() {
                   href={whatsappHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-block rounded-xl bg-whatsapp px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-whatsapp-hover"
+                  className={clasesBoton("whatsapp", "px-5")}
                 >
                   Enviar nuevo reporte por WhatsApp
                 </a>
               ) : (
-                <Link
-                  href="/"
-                  className="inline-block rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-brand-hover"
-                >
+                <Link href="/" className={clasesBoton("primary", "px-5")}>
                   Volver al inicio
                 </Link>
               )}
             </div>
           </section>
         ) : (
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
             <h2 className="text-sm font-bold text-slate-900">
               Estado del reporte
             </h2>
@@ -362,28 +410,45 @@ function SeguimientoTicketContenido() {
                     <div className="mt-0.5">
                       {completado ? (
                         <CheckCircle2
+                          aria-hidden="true"
                           className={`h-5 w-5 ${
                             esActual ? "text-brand" : "text-emerald-600"
                           }`}
                         />
                       ) : (
-                        <Clock className="h-5 w-5 text-slate-300" />
+                        <Clock className="h-5 w-5 text-slate-500" aria-hidden="true" />
                       )}
                     </div>
                     <div className="flex-1">
                       <p
                         className={`text-sm font-semibold ${
-                          completado ? "text-slate-900" : "text-slate-400"
+                          completado ? "text-slate-900" : "text-slate-600"
                         }`}
                       >
                         {ETIQUETA_ESTADO[paso]}
+                        {!completado && <span className="sr-only"> (pendiente)</span>}
                       </p>
                       {esActual && (
-                        <p className="mt-0.5 text-xs text-slate-500">
+                        <p className="mt-0.5 text-xs text-slate-600">
                           Actualizado el{" "}
                           {formatearFechaSantiago(ticket.updated_at)}
                         </p>
                       )}
+                      {paso === "despachado" &&
+                        ticket.estado === "despachado" &&
+                        verificacion !== "sin_foto" && (
+                          <p
+                            className={`mt-1 text-xs font-medium ${
+                              verificacion === "rechazada"
+                                ? "text-amber-800"
+                                : "text-slate-700"
+                            }`}
+                          >
+                            {verificacion === "rechazada"
+                              ? "La foto del trabajo no confirmó el despeje; se pidió otra."
+                              : "Foto del trabajo recibida, en verificación."}
+                          </p>
+                        )}
                     </div>
                   </li>
                 );
@@ -403,7 +468,7 @@ function SeguimientoTicketContenido() {
               </p>
               <Link
                 href="/recompensas"
-                className="text-xs font-semibold text-green-800 hover:underline"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-green-800 hover:underline"
               >
                 Ver cómo se suman los puntos
               </Link>
@@ -412,16 +477,16 @@ function SeguimientoTicketContenido() {
         )}
 
         {ticket.estado === "cerrado" && ticket.oficio_url && (
-          <section className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 shadow-xs space-y-3">
+          <section className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 shadow-2xs space-y-3">
             <div className="flex items-start gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
-                <FileText className="h-4 w-4" />
+                <FileText className="h-4 w-4" aria-hidden="true" />
               </div>
               <div className="space-y-1">
                 <h2 className="text-sm font-bold text-emerald-950">
                   Oficio de respaldo disponible
                 </h2>
-                <p className="text-xs text-emerald-800">
+                <p className="text-sm text-emerald-800">
                   El despeje fue verificado y documentado oficialmente. Puedes
                   descargar el informe sin datos personales.
                 </p>
@@ -433,24 +498,24 @@ function SeguimientoTicketContenido() {
               rel="noopener noreferrer"
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 sm:w-auto"
             >
-              <Download className="h-4 w-4" />
+              <Download className="h-4 w-4" aria-hidden="true" />
               Descargar oficio (PDF)
             </a>
           </section>
         )}
 
         {(ticket.foto_antes_url || ticket.foto_despues_url) && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs space-y-4">
             <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
-              <Camera className="h-4 w-4 text-brand" />
+              <Camera className="h-4 w-4 text-brand" aria-hidden="true" />
               Evidencia fotográfica
             </h2>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {ticket.foto_antes_url && (
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Antes de la intervención
+                  <span className="text-xs font-semibold text-slate-600">
+                    Antes de la poda
                   </span>
                   <div className="flex h-44 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
                     {!fotoError ? (
@@ -464,7 +529,7 @@ function SeguimientoTicketContenido() {
                         />
                       </>
                     ) : (
-                      <p className="px-3 text-center text-xs text-slate-500">
+                      <p className="px-3 text-center text-xs text-slate-600">
                         Imagen de evidencia no disponible.
                       </p>
                     )}
@@ -474,8 +539,19 @@ function SeguimientoTicketContenido() {
 
               {ticket.foto_despues_url && (
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-semibold text-emerald-700 uppercase">
+                  <span
+                    className={`text-xs font-semibold ${
+                      verificacion === "verificada"
+                        ? "text-emerald-800"
+                        : verificacion === "rechazada"
+                          ? "text-amber-800"
+                          : "text-slate-700"
+                    }`}
+                  >
                     Después de la poda
+                    {verificacion === "en_verificacion" && " · en verificación"}
+                    {verificacion === "rechazada" && " · no confirmó el despeje"}
+                    {verificacion === "verificada" && " · verificado"}
                   </span>
                   <div className="h-44 overflow-hidden rounded-xl border border-emerald-200 bg-slate-100">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -491,7 +567,7 @@ function SeguimientoTicketContenido() {
           </section>
         )}
 
-        <p className="text-center text-[11px] text-slate-400">
+        <p className="text-center text-xs text-slate-600">
           Privacidad protegida: esta página nunca muestra tu número de teléfono
           ni datos personales.
         </p>
@@ -507,7 +583,7 @@ export default function SeguimientoTicketPage() {
         <div
           role="status"
           aria-live="polite"
-          className="min-h-screen flex items-center justify-center bg-background text-sm text-slate-500"
+          className="min-h-screen flex items-center justify-center bg-background text-sm text-slate-600"
         >
           Cargando seguimiento del ticket...
         </div>
