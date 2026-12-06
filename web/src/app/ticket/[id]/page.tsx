@@ -1,7 +1,7 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   CheckCircle2,
@@ -31,9 +31,9 @@ const WHATSAPP_TEXTO =
 type EstadoCarga = "cargando" | "ok" | "no_encontrado" | "error";
 
 const ETIQUETA_RIESGO: Record<NivelRiesgo, { texto: string; clase: string }> = {
-  critico: { texto: "Riesgo crítico", clase: "bg-riesgo-critico" },
-  medio: { texto: "Riesgo medio", clase: "bg-riesgo-medio" },
-  bajo: { texto: "Riesgo bajo", clase: "bg-riesgo-bajo" },
+  critico: { texto: "Riesgo crítico", clase: "bg-riesgo-critico text-white" },
+  medio: { texto: "Riesgo medio", clase: "bg-riesgo-medio text-slate-950" },
+  bajo: { texto: "Riesgo bajo", clase: "bg-riesgo-bajo text-white" },
 };
 
 function formatearFechaSantiago(iso: string): string {
@@ -51,9 +51,11 @@ function construirUrlWhatsapp(): string | null {
 }
 
 function SeguimientoTicketContenido() {
+  const router = useRouter();
   const params = useParams<{ id: string }>();
   const rawId = Array.isArray(params?.id) ? params.id[0] : params?.id ?? "";
   const ticketId = Number(rawId);
+  const [otroTicketId, setOtroTicketId] = useState("");
 
   const [ticket, setTicket] = useState<TicketPublico | null>(null);
   const [estadoCarga, setEstadoCarga] = useState<EstadoCarga>("cargando");
@@ -233,7 +235,7 @@ function SeguimientoTicketContenido() {
 
             {badgeRiesgo && !esDescartado && (
               <span
-                className={`${badgeRiesgo.clase} rounded-full px-3 py-1 text-xs font-bold text-white`}
+                className={`${badgeRiesgo.clase} rounded-full px-3 py-1 text-xs font-bold`}
               >
                 {badgeRiesgo.texto}
               </span>
@@ -249,6 +251,37 @@ function SeguimientoTicketContenido() {
           <p className="mt-1.5 text-[11px] text-slate-400">
             Reportado el {formatearFechaSantiago(ticket.created_at)}
           </p>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const limpio = otroTicketId.trim().replace(/^#/, "");
+              if (/^\d+$/.test(limpio)) {
+                setOtroTicketId("");
+                router.push(`/ticket/${limpio}`);
+              }
+            }}
+            className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3.5"
+          >
+            <label htmlFor="buscar-otro-ticket" className="text-xs font-medium text-slate-500">
+              Consultar otro ticket:
+            </label>
+            <input
+              id="buscar-otro-ticket"
+              type="text"
+              inputMode="numeric"
+              value={otroTicketId}
+              onChange={(e) => setOtroTicketId(e.target.value)}
+              placeholder="Ej. 4092"
+              className="w-28 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 focus:border-brand focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
+            >
+              Ir a ticket
+            </button>
+          </form>
         </section>
 
         {esDescartado ? (
