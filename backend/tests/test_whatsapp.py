@@ -1,4 +1,4 @@
-"""Tests para mensajes salientes de WhatsApp vía Twilio (#17)."""
+"""Tests para mensajes salientes de WhatsApp: Twilio y Meta Cloud API (#17, #3)."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from typing import Any
 
 import httpx
 import pytest
+import respx
 from fastapi.testclient import TestClient
 
 from app.config import settings
@@ -19,6 +20,7 @@ from app.main import app
 from app.services.elevenlabs import get_voice_dispatcher
 from app.services.supabase_client import get_ticket_repo
 from app.services.whatsapp import (
+    MetaWhatsAppService,
     TwilioWhatsAppService,
     build_google_maps_url,
     format_whatsapp_number,
@@ -344,3 +346,64 @@ def test_pipeline_procesar_ticket_notifica_vecino_descartado_con_motivo(
     tid, motivo = wa.vecino_descartado_calls[0]
     assert tid == recibido_raw["id"]
     assert motivo and "video" in motivo.lower()
+
+
+# --- Meta WhatsApp Cloud API (transporte por defecto) ---
+
+def _meta(**kw):
+    datos = dict(token="TOKEN", phone_number_id="PNID", graph_version="v25.0",
+                 default_cuadrilla_phone="+56987654321", app_base_url="https://guardared.app")
+    datos.update(kw)
+    return MetaWhatsAppService(**datos)
+
+
+def test_notifier_por_defecto_es_meta(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(settings, "whatsapp_provider", "meta")
+    assert isinstance(get_whatsapp_notifier(), MetaWhatsAppService)
+    monkeypatch.setattr(settings, "whatsapp_provider", "twilio")
+    assert isinstance(get_whatsapp_notifier(), TwilioWhatsAppService)
+
+
+@respx.mock
+def test_meta_envia_texto_libre():
+    ruta = respx.post("https://graph.facebook.com/v25.0/PNID/messages").mock(
+        return_value=httpx.Response(200, json={"messages": [{"id": "wamid.X"}]}))
+    r = _meta().enviar_mensaje("whatsapp:+56912345678", "hola")
+    assert r == {"sent": True, "sid": "wamid.X", "response": {"messages": [{"id": "wamid.X"}]}}
+    pedido = ruta.calls[0].request
+    assert pedido.headers["Authorization"] == "Bearer TOKEN"
+    cuerpo = json.loads(pedido.content)
+    assert (cuerpo["to"], cuerpo["type"], cuerpo["text"]["body"]) == ("56912345678", "text", "hola")
+
+
+@respx.mock
+def test_meta_rechazo_no_revienta():
+    respx.post("https://graph.facebook.com/v25.0/PNID/messages").mock(return_value=httpx.Response(
+        400, json={"error": {"code": 131047, "message": "Re-engagement message"}}))
+    r = _meta().enviar_mensaje("+56912345678", "hola")
+    assert r["sent"] is False and r["reason"] == "HTTP 400" and "131047" in r["response"]
+
+
+def test_meta_sin_configurar_no_hace_request(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: pytest.fail("no debe llamar a Meta"))
+    assert _meta(token="").enviar_mensaje("+56912345678", "hola") == {"sent": False, "reason": "unconfigured"}
+    assert _meta().enviar_mensaje("", "hola")["reason"] == "missing_recipient"
+
+
+@respx.mock
+def test_meta_notifica_cuadrilla_por_defecto():
+    ruta = respx.post("https://graph.facebook.com/v25.0/PNID/messages").mock(
+        return_value=httpx.Response(200, json={"messages": [{"id": "wamid.Y"}]}))
+    _meta().notificar_cuadrilla_despacho(_load_ticket("ticket_critico.json"))
+    cuerpo = json.loads(ruta.calls[0].request.content)
+    assert cuerpo["to"] == "56987654321" and "Nueva orden despachada" in cuerpo["text"]["body"]
+
+
+@respx.mock
+def test_meta_descarga_media():
+    respx.get("https://graph.facebook.com/v25.0/MEDIA1").mock(return_value=httpx.Response(
+        200, json={"url": "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1", "mime_type": "video/mp4"}))
+    archivo = respx.get("https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1").mock(
+        return_value=httpx.Response(200, content=b"MP4"))
+    assert _meta().descargar_media("MEDIA1") == (b"MP4", "video/mp4")
+    assert archivo.calls[0].request.headers["Authorization"] == "Bearer TOKEN"

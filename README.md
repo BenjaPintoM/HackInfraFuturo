@@ -137,7 +137,7 @@ flowchart TD
 
 | Capa | Herramienta | Uso |
 |---|---|---|
-| Entrada y notificaciones | WhatsApp (sandbox de Twilio) | Recibe el video y la ubicación en mensajes separados (ver 6.1), avisa a vecinos y cuadrillas |
+| Entrada y notificaciones | WhatsApp (Meta WhatsApp Cloud API, número de prueba) | Recibe el video y la ubicación en mensajes separados (ver 6.1), avisa a vecinos y cuadrillas |
 | Geocodificación | Nominatim (OpenStreetMap) | Convierte la coordenada en dirección para confirmar, y la dirección en coordenada como respaldo |
 | Fotogramas | Python + FFmpeg + OpenCV | 1 fotograma cada 2 s; se quedan los 3 más nítidos (varianza del Laplaciano) |
 | Visión y texto | Mistral | Análisis de imágenes en JSON, redacción del oficio, verificación del "después" |
@@ -165,7 +165,8 @@ Bot:     📍 Recibido: Av. Los Aromos 1234, Temuco. Analizando…
 
 - **Reporte pendiente por teléfono:** cada número tiene un reporte abierto durante **10 minutos**. Si se vence, el bot avisa y el usuario vuelve a empezar.
 - **El orden da igual:** el video y la ubicación pueden llegar en cualquier orden. Cuando están los dos, se crea el ticket.
-- **Campos de Twilio:** el mensaje de ubicación trae `Latitude` y `Longitude`, y el video trae `MediaUrl0` y `MediaContentType0`.
+- **Campos de Meta:** el mensaje de ubicación trae `location.latitude` y `location.longitude`; el video trae `video.id` (se descarga con la Graph API) y `video.mime_type`.
+- **Por qué Meta y no Twilio:** el número de prueba de Twilio ("Try out WhatsApp") solo envía plantillas fijas y no acepta respuestas TwiML. Cloud API permite texto libre dentro de las 24 h siguientes al último mensaje del vecino, incluso minutos después (cuando termina el análisis).
 - **Confirmación:** la coordenada se convierte en una dirección legible con geocodificación inversa (Nominatim, gratis) y el bot la muestra al usuario, para que detecte si el GPS lo ubicó mal.
 - **Respaldo:** si no puede compartir su ubicación, el usuario escribe la dirección ("Los Aromos con Pedro de Valdivia"). Se geocodifica y el bot pide confirmación.
 
@@ -272,13 +273,13 @@ create policy contratista_ve_lo_suyo on tickets for select using (
 /supabase  schema.sql + seed.sql
 ```
 
-Despliegue: el **backend se expone con un túnel** (cloudflared o ngrok) desde un notebook, porque Twilio y ElevenLabs necesitan una URL pública. El **frontend va en Vercel**.
+Despliegue: el **backend se expone con un túnel** (cloudflared o ngrok) desde un notebook, porque Meta (WhatsApp) y ElevenLabs necesitan una URL pública. El **frontend va en Vercel**.
 
 ### Cronograma
 
 | Hora | Sebastián | Benjamín | María |
 |---|---|---|---|
-| **H0–1** | Twilio sandbox + túnel público. Con María: contrato JSON de visión | Repo, `.env.example`, Supabase: tablas, bucket de fotos, seed de cuentas demo | Next.js base + estilos del mockup |
+| **H0–1** | WhatsApp (Meta Cloud API) + túnel público. Con María: contrato JSON de visión | Repo, `.env.example`, Supabase: tablas, bucket de fotos, seed de cuentas demo | Next.js base + estilos del mockup |
 | **H1–3** | Webhook: video, ubicación y texto; `reportes_pendientes` (10 min); respuestas del bot; Nominatim | API: ticket público, aprobar despacho, aceptar orden, subir foto del después | Homepage: hero, WhatsApp + QR, "¿Tienes un ticket?", "Iniciar sesión" |
 | **H3–5** | Fotogramas (FFmpeg + OpenCV), prompt de visión Mistral, Open-Meteo, fórmula de riesgo y jurisdicción | Agente ElevenLabs: prompt, voz, *tool* `aceptar_orden`, número Twilio | Seguimiento del ticket (+ error) y dashboard: mapa Leaflet con Realtime |
 | **H5** | **Checkpoint 1:** un video por WhatsApp aparece como ticket con riesgo en el mapa | ← | ← |

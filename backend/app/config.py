@@ -33,7 +33,17 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_vision_model: str = "gemini-3.5-flash-lite"
 
-    # Twilio (WhatsApp Sandbox + Voz)
+    # WhatsApp: "meta" (Cloud API, por defecto) o "twilio" (requiere cuenta Twilio pagada)
+    whatsapp_provider: str = "meta"
+
+    # WhatsApp (Meta WhatsApp Cloud API)
+    whatsapp_token: str = ""  # token permanente de usuario del sistema
+    whatsapp_phone_number_id: str = ""
+    whatsapp_app_secret: str = ""  # valida X-Hub-Signature-256
+    whatsapp_verify_token: str = ""  # lo inventamos nosotros; se repite en la consola de Meta
+    whatsapp_graph_version: str = "v25.0"
+
+    # Twilio (voz; WhatsApp solo si WHATSAPP_PROVIDER=twilio)
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
     twilio_whatsapp_number: str = "whatsapp:+14155238886"
