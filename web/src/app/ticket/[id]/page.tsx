@@ -401,13 +401,22 @@ function SeguimientoTicketContenido() {
                   <span className="text-[11px] font-semibold text-slate-500 uppercase">
                     Antes de la intervención
                   </span>
-                  <div className="h-44 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={ticket.foto_antes_url}
-                      alt={`Fotografía inicial del reporte #${ticket.id} antes de la intervención`}
-                      className="h-full w-full object-cover"
-                    />
+                  <div className="flex h-44 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                    {!fotoError ? (
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={ticket.foto_antes_url}
+                          alt={`Fotografía inicial del reporte #${ticket.id} antes de la intervención`}
+                          className="h-full w-full object-cover"
+                          onError={() => setFotoError(true)}
+                        />
+                      </>
+                    ) : (
+                      <p className="px-3 text-center text-xs text-slate-500">
+                        Imagen de evidencia no disponible.
+                      </p>
+                    )}
                   </div>
                 </div>
               )}
