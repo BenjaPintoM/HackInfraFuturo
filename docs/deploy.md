@@ -5,6 +5,22 @@ Arquitectura recomendada para el MVP de GuardaRed:
 - **Frontend Next.js 16:** Vercel Hobby (`Root Directory = web`).
 - **Base de datos, Auth, Storage y Realtime:** Supabase Cloud.
 
+## Producción actual
+
+| Pieza | URL | Dónde se administra |
+|---|---|---|
+| Frontend | https://guardared.vercel.app | Vercel, proyecto `guardared` (cuenta `sebagrt`) |
+| Backend | https://guardared-backend-440292224680.southamerica-west1.run.app | Cloud Run `guardared-backend`, proyecto GCP `gen-lang-client-0931841220` |
+| Webhook de Meta | `<backend>/webhook/whatsapp` | App de Meta, suscripción `whatsapp_business_account` |
+| Tool `aceptar_orden` | `<backend>/api/tickets/{ticket_id}/aceptar-orden` | ElevenLabs, tool `aceptar_orden` |
+
+Supabase Auth tiene como Site URL `https://guardared.vercel.app` y como Redirect URLs exactas `https://guardared.vercel.app/**` y `http://localhost:3000/**`.
+
+Para redesplegar:
+
+- **Backend:** `GCP_PROJECT_ID=gen-lang-client-0931841220 ENV_VARS_FILE=<yaml con las variables> ./scripts/deploy_cloud_run.sh`. El YAML se arma desde el `.env` local y nunca se versiona. Si solo cambian las URLs públicas, usa `gcloud run services update guardared-backend --region=southamerica-west1 --update-env-vars=...`.
+- **Frontend:** `cd web && npx vercel deploy --prod`. El proyecto no está conectado a Git, así que un push a `main` no redespliega solo. `web/vercel.json` fija el framework en Next.js; sin él, un proyecto creado por CLI queda como "Other" y sirve 404.
+
 > Por qué `--no-cpu-throttling` y `--max-instances=1`: FastAPI devuelve `200 OK` rápido al webhook de Meta y corre en `BackgroundTasks` FFmpeg + OpenCV + Gemini + `xhtml2pdf`; con facturación por solicitud la CPU se frena al responder. Además `_vistos` y `_candados` viven en memoria del proceso, por lo que una sola instancia evita duplicados.
 
 ---
