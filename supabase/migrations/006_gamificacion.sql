@@ -1,6 +1,6 @@
 -- =============================================================================
 -- GuardaRed — Gamificación ciudadana: puntos, niveles, insignias y ranking (#61)
--- Migración idempotente (005_gamificacion.sql)
+-- Migración idempotente (006_gamificacion.sql)
 -- =============================================================================
 
 -- 1. Tabla de vecinos (identificados por teléfono E.164; nunca expuesta al cliente)

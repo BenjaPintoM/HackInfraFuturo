@@ -581,12 +581,12 @@ def test_comandos_whatsapp_puntos_y_alias_no_rompen_pendiente():
     assert repo_gam.obtener_vecino_por_phone("+56911112222").alias == "Vecina Sol"  # type: ignore[union-attr]
 
 
-def test_migracion_005_incluye_tablas_trigger_vista_y_rls():
+def test_migracion_006_incluye_tablas_trigger_vista_y_rls():
     sql = (
         Path(__file__).resolve().parents[2]
         / "supabase"
         / "migrations"
-        / "005_gamificacion.sql"
+        / "006_gamificacion.sql"
     ).read_text(encoding="utf-8")
     for esperado in (
         "create table if not exists public.vecinos",
