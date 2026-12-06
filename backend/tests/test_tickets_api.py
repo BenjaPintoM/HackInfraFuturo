@@ -396,3 +396,73 @@ def test_regenerar_oficio_valida_tool_secret(client: TestClient, repo: InMemoryT
     assert client.post("/api/tickets/42/oficio").status_code == 401
     ok = client.post("/api/tickets/42/oficio", headers={"X-Tool-Secret": "secreto-demo"})
     assert ok.status_code == 200
+
+
+# --- Respaldo web si falla la llamada (#51) --------------------------------
+
+
+class VerificadorFalso:
+    """Tokens de prueba → usuarios con rol (sin Supabase)."""
+
+    def __init__(self) -> None:
+        from app.services.sesion import Usuario
+
+        self.usuarios = {
+            "tok-jefe": Usuario("u1", "jefe@demo.cl", "jefe_cuadrilla", None, 1),
+            "tok-admin": Usuario("u2", "admin@demo.cl", "admin_municipal", 1, None),
+            "tok-operario": Usuario("u3", "op@demo.cl", "operario_poda", None, 1),
+        }
+
+    def usuario(self, token: str):
+        return self.usuarios.get(token)
+
+
+@pytest.fixture
+def con_sesion(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    from app.services.sesion import get_verificador_sesion
+
+    monkeypatch.setattr(settings, "tool_secret", "secreto-demo")  # producción: sin header no pasa
+    app.dependency_overrides[get_verificador_sesion] = lambda: VerificadorFalso()
+    return client
+
+
+def _bearer(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_jefe_acepta_orden_desde_la_web_con_su_empresa(con_sesion: TestClient, repo: InMemoryTicketRepo):
+    assert con_sesion.post("/api/tickets/42/aprobar").status_code == 200
+    resp = con_sesion.post("/api/tickets/42/aceptar-orden", json={"aceptado": True}, headers=_bearer("tok-jefe"))
+    assert resp.status_code == 200
+    assert resp.json()["estado"] == "despachado"
+    assert resp.json()["empresa_id"] == 1  # la del perfil del jefe
+
+
+def test_jefe_no_puede_aceptar_para_otra_empresa(con_sesion: TestClient):
+    con_sesion.post("/api/tickets/42/aprobar")
+    resp = con_sesion.post("/api/tickets/42/aceptar-orden", json={"empresa_id": 9}, headers=_bearer("tok-jefe"))
+    assert resp.status_code == 403
+
+
+@pytest.mark.parametrize(("headers", "esperado"), [
+    ({"Authorization": "Bearer tok-operario"}, 403),
+    ({"Authorization": "Bearer tok-admin"}, 403),
+    ({"Authorization": "Bearer vencido"}, 401),
+    ({}, 401),
+])
+def test_aceptar_orden_web_rechaza_roles_y_sesiones_invalidas(con_sesion: TestClient, headers: dict, esperado: int):
+    con_sesion.post("/api/tickets/42/aprobar")
+    assert con_sesion.post("/api/tickets/42/aceptar-orden", json={"empresa_id": 1}, headers=headers).status_code == esperado
+
+
+def test_agente_de_voz_sigue_aceptando_con_tool_secret(con_sesion: TestClient):
+    con_sesion.post("/api/tickets/42/aprobar")
+    resp = con_sesion.post("/api/tickets/42/aceptar-orden", json={"empresa_id": 2}, headers={"X-Tool-Secret": "secreto-demo"})
+    assert resp.status_code == 200 and resp.json()["empresa_id"] == 2
+
+
+def test_admin_reintenta_llamada_desde_el_dashboard(con_sesion: TestClient):
+    con_sesion.post("/api/tickets/42/aprobar")
+    assert con_sesion.post("/api/tickets/42/llamar", headers=_bearer("tok-admin")).status_code == 200
+    assert con_sesion.post("/api/tickets/42/llamar", headers=_bearer("tok-jefe")).status_code == 403
+    assert con_sesion.post("/api/tickets/42/llamar").status_code == 401

@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-import hmac
-
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
 
-from app.config import settings
 from app.contrato import Ticket, TicketPublico, TransicionInvalida, validar_transicion
 from app.services.cierre import verificar_y_cerrar
 from app.services.elevenlabs import VoiceDispatcher, get_voice_dispatcher
 from app.services.oficio import ErrorOficio, OficioNoEmitible, emitir_oficio
+from app.services.sesion import Usuario, requiere
 from app.services.supabase_client import (
     ConcurrentStateError,
     SupabaseAPIError,
@@ -55,17 +53,6 @@ def _get_ticket_or_404(repo: TicketRepository, ticket_id: int) -> Ticket:
     return ticket
 
 
-def _verify_tool_secret(x_tool_secret: str | None) -> None:
-    expected = settings.tool_secret
-    if not expected:
-        return
-    if not x_tool_secret or not hmac.compare_digest(x_tool_secret, expected):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Header X-Tool-Secret inválido o ausente.",
-        )
-
-
 @router.get("/{ticket_id}/publico", response_model=TicketPublico)
 def obtener_ticket_publico(
     ticket_id: int,
@@ -84,7 +71,7 @@ def aprobar_despacho(
     voice: VoiceDispatcher = Depends(get_voice_dispatcher),
 ) -> Ticket:
     """Aprueba el despacho municipal (`analizado` → `aprobado`) y dispara la llamada de voz."""
-    # TODO(#18): validar JWT de Supabase Auth y rol admin_municipal.
+    # TODO(#58): validar JWT de Supabase Auth y rol admin_municipal.
     ticket = _get_ticket_or_404(repo, ticket_id)
     try:
         validar_transicion(ticket.estado, "aprobado")
@@ -109,13 +96,14 @@ def aprobar_despacho(
 @router.post("/{ticket_id}/llamar")
 def reintentar_llamada_despacho(
     ticket_id: int,
-    x_tool_secret: str | None = Header(default=None, alias="X-Tool-Secret"),
+    _usuario: Usuario | None = Depends(requiere("admin_municipal", "inspector_municipal")),
     repo: TicketRepository = Depends(get_ticket_repo),
     voice: VoiceDispatcher = Depends(get_voice_dispatcher),
 ) -> dict[str, object]:
-    """Reintenta la llamada saliente de ElevenLabs para un ticket en estado `aprobado`."""
-    # TODO(#18): validar JWT de Supabase Auth y rol admin_municipal.
-    _verify_tool_secret(x_tool_secret)
+    """Reintenta la llamada saliente de ElevenLabs para un ticket en estado `aprobado`.
+
+    Acepta `X-Tool-Secret` o la sesión de Supabase de un rol municipal (botón del dashboard, #51).
+    """
     ticket = _get_ticket_or_404(repo, ticket_id)
     if ticket.estado != "aprobado":
         raise HTTPException(
@@ -134,17 +122,20 @@ def aceptar_orden(
     ticket_id: int,
     background_tasks: BackgroundTasks,
     body: AceptarOrdenRequest | None = None,
-    x_tool_secret: str | None = Header(default=None, alias="X-Tool-Secret"),
+    usuario: Usuario | None = Depends(requiere("jefe_cuadrilla")),
     repo: TicketRepository = Depends(get_ticket_repo),
     whatsapp: WhatsAppNotifier = Depends(get_whatsapp_notifier),
 ) -> Ticket:
-    """Registra la respuesta del jefe de cuadrilla (tool `aceptar_orden` de ElevenLabs).
+    """Registra la respuesta del jefe de cuadrilla.
+
+    La usa la tool `aceptar_orden` de ElevenLabs (`X-Tool-Secret`) y, como respaldo si la
+    llamada falla (#51), el botón "Aceptar orden" de la vista de cuadrilla con la sesión de
+    Supabase de un `jefe_cuadrilla`; en ese caso la empresa es la de su perfil.
 
     Si `aceptado=True`, pasa de `aprobado` a `despachado`, asigna `empresa_id` y
     envía por WhatsApp la orden con ruta a Google Maps a la cuadrilla.
     Si `aceptado=False`, mantiene el ticket en `aprobado` para poder reintentar la llamada.
     """
-    _verify_tool_secret(x_tool_secret)
     payload = body or AceptarOrdenRequest()
     ticket = _get_ticket_or_404(repo, ticket_id)
 
@@ -162,6 +153,13 @@ def aceptar_orden(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
     empresa_id = payload.empresa_id or ticket.empresa_id
+    if usuario is not None and usuario.empresa_id is not None:
+        if payload.empresa_id is not None and payload.empresa_id != usuario.empresa_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Solo puedes aceptar órdenes para tu propia empresa.",
+            )
+        empresa_id = usuario.empresa_id
     if empresa_id is None:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -186,7 +184,7 @@ def aceptar_orden(
 @router.post("/{ticket_id}/oficio", response_model=Ticket)
 def regenerar_oficio(
     ticket_id: int,
-    x_tool_secret: str | None = Header(default=None, alias="X-Tool-Secret"),
+    _usuario: Usuario | None = Depends(requiere("admin_municipal")),
     repo: TicketRepository = Depends(get_ticket_repo),
 ) -> Ticket:
     """(Re)genera el oficio PDF de un ticket `cerrado` y devuelve el ticket con `oficio_url`.
@@ -194,8 +192,6 @@ def regenerar_oficio(
     El oficio se emite solo al cerrar el ticket; esto sirve para reintentar si aquello falló
     o para regenerarlo tras cambiar la plantilla.
     """
-    # TODO(#18): validar JWT de Supabase Auth y rol admin_municipal.
-    _verify_tool_secret(x_tool_secret)
     _get_ticket_or_404(repo, ticket_id)
     try:
         return emitir_oficio(ticket_id, repo=repo)
@@ -214,7 +210,7 @@ def subir_foto_despues(
     whatsapp: WhatsAppNotifier = Depends(get_whatsapp_notifier),
 ) -> Ticket:
     """Sube la foto del después a Supabase Storage y programa su verificación de despeje."""
-    # TODO(#18): validar JWT de Supabase Auth y rol operario_poda / jefe_cuadrilla.
+    # TODO(#58): validar JWT de Supabase Auth y rol operario_poda / jefe_cuadrilla.
     ticket = _get_ticket_or_404(repo, ticket_id)
     if ticket.estado != "despachado":
         raise HTTPException(
