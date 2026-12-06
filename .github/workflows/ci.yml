@@ -1,0 +1,75 @@
+name: CI Ligera GuardaRed
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Cancela ejecuciones anteriores si subes un nuevo commit rápido al mismo PR
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 1. Valida contratos compartidos (tarda ~15 segundos)
+  contracts:
+    name: Contratos (Python + TS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    paths:
+      - "contracts/**"
+      - ".github/workflows/ci.yml"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar uv y correr pytest de contratos
+        uses: astral-sh/setup-uv@v5
+      - run: uv run --with pydantic --with jsonschema --with pytest pytest contracts/python
+
+      - name: Verificar tipos de contratos TS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npx --yes tsc --noEmit -p contracts/typescript/tsconfig.json
+
+  # 2. Valida Backend FastAPI (solo si cambian archivos en /backend)
+  backend:
+    name: Backend FastAPI
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    paths:
+      - "backend/**"
+      - "contracts/**"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Verificar sintaxis y tests backend
+        working-directory: backend
+        run: |
+          uv sync --frozen || uv pip install --system -r requirements.txt || true
+          python -m compileall .
+          if [ -d "tests" ]; then uv run pytest; fi
+
+  # 3. Valida Frontend Next.js (solo si cambian archivos en /web)
+  frontend:
+    name: Frontend Next.js
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    paths:
+      - "web/**"
+      - "contracts/**"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+
+      - name: Instalar dependencias y verificar tipos
+        working-directory: web
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run lint
