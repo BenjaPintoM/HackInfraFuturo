@@ -17,6 +17,7 @@ import tempfile
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -24,12 +25,14 @@ from app.config import settings
 from app.contrato import Ticket
 from app.services import geocodificacion
 from app.services.geocodificacion import Lugar
-from app.services.reportes import Pendiente, ReportesRepo
-from app.services.whatsapp import mask_phone
+from app.services.reportes import Pendiente, ReportesRepo, get_reportes_repo
+from app.services.whatsapp import MediaDemasiadoGrandeError, mask_phone
 
 log = logging.getLogger(__name__)
 
 PREFIJO_MEDIA = "wa-media:"
+PREFIJO_CLAVE_TICKET = "ticket:"
+TTL_VIDEO_TICKET_DIAS = 30
 
 COMO_UBICACION = '📎 → Ubicación → "Enviar mi ubicación actual"'
 MSG_BIENVENIDA = (
@@ -52,6 +55,41 @@ MSG_ANALISIS_DEMORADO = (
     "Recibimos tu reporte (Ticket #{id}) ✅. El análisis está tardando más de lo normal; "
     "un inspector lo revisará igual y te avisaremos por aquí."
 )
+MSG_VIDEO_MUY_GRANDE = (
+    "Recibimos tu reporte (Ticket #{id}), pero el video supera el tamaño máximo permitido (16 MB). "
+    "Por favor envía un video más corto."
+)
+
+
+def clave_video_ticket(ticket_id: int) -> str:
+    """Clave sintética en `reportes_pendientes` para guardar la referencia del video de un ticket."""
+    return f"{PREFIJO_CLAVE_TICKET}{ticket_id}"
+
+
+def guardar_video_ticket(repo: ReportesRepo, ticket_id: int, media_id: str) -> None:
+    """Persiste `wa-media:<id>` (30 días, retención de Meta) para reintentos de análisis (#59)."""
+    expira = (datetime.now(timezone.utc) + timedelta(days=TTL_VIDEO_TICKET_DIAS)).isoformat()
+    repo.guardar(
+        clave_video_ticket(ticket_id),
+        {"video_url": PREFIJO_MEDIA + media_id, "expires_at": expira},
+    )
+
+
+def obtener_media_id_ticket(repo: ReportesRepo, ticket_id: int) -> str | None:
+    """Recupera el `media_id` de Meta guardado para un ticket en `recibido`, si sigue vigente."""
+    registro = repo.obtener(clave_video_ticket(ticket_id))
+    if registro is None or registro.vencido() or not registro.video_url:
+        return None
+    media_id = registro.video_url.removeprefix(PREFIJO_MEDIA).strip()
+    return media_id or None
+
+
+def borrar_video_ticket(repo: ReportesRepo, ticket_id: int) -> None:
+    """Elimina la referencia de video tras completar el análisis (best-effort)."""
+    try:
+        repo.borrar(clave_video_ticket(ticket_id))
+    except Exception:
+        log.warning("No se pudo limpiar la referencia de video del ticket #%s", ticket_id)
 
 
 @dataclass(frozen=True)
@@ -142,6 +180,7 @@ class Ingesta:
             self.responder(m.telefono, aviso + self._recordatorio(pendiente))
             return None
 
+        media_id = (pendiente.video_url or "").removeprefix(PREFIJO_MEDIA)
         ticket = self.repo.crear_ticket({
             "reporter_phone": m.telefono,
             "lat": pendiente.lat,
@@ -151,10 +190,18 @@ class Ingesta:
             "estado": "recibido",
         })
         self.repo.borrar(m.telefono)
+        if media_id:
+            try:
+                guardar_video_ticket(self.repo, ticket.id, media_id)
+            except Exception:
+                log.warning(
+                    "No se pudo guardar referencia de video para reintentos del ticket #%s",
+                    ticket.id,
+                )
         log.info("Ticket #%s creado desde WhatsApp de %s", ticket.id, mask_phone(m.telefono))
         direccion = pendiente.direccion or _coordenadas(ticket.lat, ticket.lng)
         self.responder(m.telefono, aviso + MSG_ANALIZANDO.format(direccion=direccion, id=ticket.id))
-        return ticket, (pendiente.video_url or "").removeprefix(PREFIJO_MEDIA)
+        return ticket, media_id
 
     @staticmethod
     def _recordatorio(p: Pendiente | None) -> str:
@@ -179,7 +226,13 @@ def _candado(telefono: str) -> threading.Lock:
 # --- análisis en segundo plano ---
 
 
-def analizar_ticket(ticket: Ticket, media_id: str) -> None:
+def analizar_ticket(
+    ticket: Ticket,
+    media_id: str,
+    *,
+    reportes: ReportesRepo | None = None,
+    notificar_demora: bool = True,
+) -> None:
     """Descarga el video de WhatsApp y corre el pipeline. El pipeline notifica al vecino."""
     from app.ia import pipeline
     from app.services.whatsapp import MetaWhatsAppService
@@ -192,9 +245,21 @@ def analizar_ticket(ticket: Ticket, media_id: str) -> None:
             ruta = Path(carpeta) / f"ticket-{ticket.id}{sufijo}"
             ruta.write_bytes(video)
             pipeline.procesar_ticket(pipeline.crear_cliente_supabase(), ticket.id, ruta, ticket.lat, ticket.lng)
+    except MediaDemasiadoGrandeError:
+        log.warning("Video del ticket #%s supera el límite de tamaño permitido", ticket.id)
+        if notificar_demora:
+            wa.enviar_mensaje(ticket.reporter_phone, MSG_VIDEO_MUY_GRANDE.format(id=ticket.id))
+        return
     except Exception:
         # Falla nuestra o de un servicio (IA sin saldo, clima caído, video expirado): el
-        # ticket queda 'recibido' para revisión manual o reintento; el vecino no debe
-        # quedar sin respuesta.
+        # ticket queda 'recibido' con su referencia guardada para revisión manual o reintento.
         log.exception("No se pudo analizar el ticket #%s", ticket.id)
-        wa.enviar_mensaje(ticket.reporter_phone, MSG_ANALISIS_DEMORADO.format(id=ticket.id))
+        if notificar_demora:
+            wa.enviar_mensaje(ticket.reporter_phone, MSG_ANALISIS_DEMORADO.format(id=ticket.id))
+        return
+
+    try:
+        repo_video = reportes if reportes is not None else get_reportes_repo()
+    except Exception:
+        return
+    borrar_video_ticket(repo_video, ticket.id)

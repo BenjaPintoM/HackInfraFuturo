@@ -16,6 +16,7 @@ import {
   Wind,
   Sparkles,
   ListChecks,
+  RefreshCw,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 import {
@@ -151,6 +152,8 @@ export default function DashboardComunalPage() {
   const [autorizado, setAutorizado] = useState(false);
   const [aprobandoId, setAprobandoId] = useState<number | null>(null);
   const [errorAprobar, setErrorAprobar] = useState<string | null>(null);
+  const [reintentandoAnalisisId, setReintentandoAnalisisId] = useState<number | null>(null);
+  const [avisoAnalisis, setAvisoAnalisis] = useState<string | null>(null);
 
   useEffect(() => {
     let montado = true;
@@ -325,6 +328,39 @@ export default function DashboardComunalPage() {
       );
     } finally {
       setAprobandoId(null);
+    }
+  };
+
+  const handleReintentarAnalisis = async (ticketId: number) => {
+    setReintentandoAnalisisId(ticketId);
+    setErrorAprobar(null);
+    setAvisoAnalisis(null);
+    try {
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const headers: Record<string, string> = {};
+      if (session?.access_token) {
+        headers.Authorization = `Bearer ${session.access_token}`;
+      }
+      const res = await fetch(`${API_URL}/api/tickets/${ticketId}/analizar`, {
+        method: "POST",
+        headers,
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(extraerMensajeError(body, res.status));
+      }
+      setAvisoAnalisis(
+        "Análisis encolado. El ticket se actualizará automáticamente al finalizar."
+      );
+    } catch (e) {
+      setErrorAprobar(
+        e instanceof Error ? e.message : "No se pudo reintentar el análisis"
+      );
+    } finally {
+      setReintentandoAnalisisId(null);
     }
   };
 
@@ -727,6 +763,15 @@ export default function DashboardComunalPage() {
                       </p>
                     )}
 
+                    {avisoAnalisis && (
+                      <p
+                        role="status"
+                        className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700"
+                      >
+                        {avisoAnalisis}
+                      </p>
+                    )}
+
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       {puedeAprobarDestacado ? (
                         <button
@@ -740,6 +785,26 @@ export default function DashboardComunalPage() {
                           {aprobandoId === ticketDestacado.id
                             ? "Aprobando despacho..."
                             : "Aprobar despacho"}
+                        </button>
+                      ) : ticketDestacado.estado === "recibido" ? (
+                        <button
+                          type="button"
+                          disabled={reintentandoAnalisisId === ticketDestacado.id}
+                          onClick={() =>
+                            handleReintentarAnalisis(ticketDestacado.id)
+                          }
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-amber-700 disabled:opacity-50"
+                        >
+                          <RefreshCw
+                            className={`h-3.5 w-3.5 ${
+                              reintentandoAnalisisId === ticketDestacado.id
+                                ? "animate-spin"
+                                : ""
+                            }`}
+                          />
+                          {reintentandoAnalisisId === ticketDestacado.id
+                            ? "Reintentando análisis..."
+                            : "Reintentar análisis"}
                         </button>
                       ) : (
                         <div className="flex-1 rounded-xl bg-emerald-50 px-3 py-2.5 text-center text-xs font-semibold text-emerald-700">
