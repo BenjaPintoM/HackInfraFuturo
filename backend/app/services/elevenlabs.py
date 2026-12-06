@@ -13,6 +13,15 @@ from app.contrato import Ticket
 logger = logging.getLogger(__name__)
 
 ELEVENLABS_OUTBOUND_URL = "https://api.elevenlabs.io/v1/convai/twilio/outbound-call"
+ELEVENLABS_SIGNED_URL = "https://api.elevenlabs.io/v1/convai/conversation/get-signed-url"
+
+
+class ElevenLabsConfigError(RuntimeError):
+    """Faltan credenciales mínimas de ElevenLabs (API key o Agent ID)."""
+
+
+class ElevenLabsAPIError(RuntimeError):
+    """Error al comunicarse con la API de ElevenLabs."""
 
 
 class VoiceDispatcher(Protocol):
@@ -21,6 +30,8 @@ class VoiceDispatcher(Protocol):
         ticket: Ticket,
         to_number: str | None = None,
     ) -> dict[str, Any]: ...
+
+    def obtener_sesion_web(self, ticket: Ticket) -> dict[str, Any]: ...
 
 
 def build_dynamic_variables(ticket: Ticket) -> dict[str, str]:
@@ -138,6 +149,37 @@ class ElevenLabsVoiceService:
                 exc,
             )
             return {"triggered": False, "reason": str(exc)}
+
+    def obtener_sesion_web(self, ticket: Ticket) -> dict[str, Any]:
+        """Obtiene un signed URL WebSocket de ElevenLabs para llamar desde el navegador (0 Twilio)."""
+        if not self.api_key or not self.agent_id:
+            raise ElevenLabsConfigError(
+                "Configura ELEVENLABS_API_KEY y ELEVENLABS_AGENT_ID para iniciar la llamada web."
+            )
+
+        try:
+            resp = httpx.get(
+                ELEVENLABS_SIGNED_URL,
+                params={"agent_id": self.agent_id},
+                headers={"xi-api-key": self.api_key},
+                timeout=self.timeout,
+            )
+            resp.raise_for_status()
+            data = resp.json() if resp.content else {}
+        except httpx.HTTPError as exc:
+            raise ElevenLabsAPIError(
+                f"Error solicitando signed URL a ElevenLabs: {exc}"
+            ) from exc
+
+        signed_url = data.get("signed_url")
+        if not signed_url:
+            raise ElevenLabsAPIError("ElevenLabs no devolvió signed_url.")
+
+        return {
+            "signed_url": signed_url,
+            "agent_id": self.agent_id,
+            "dynamic_variables": build_dynamic_variables(ticket),
+        }
 
 
 def get_voice_dispatcher() -> VoiceDispatcher:

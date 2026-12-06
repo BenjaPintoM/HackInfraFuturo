@@ -18,6 +18,7 @@ import {
   PhoneCall,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
+import LlamadaAgenteButton from "@/components/LlamadaAgenteButton";
 import {
   PASOS_SEGUIMIENTO,
   ETIQUETA_ESTADO,
@@ -148,6 +149,9 @@ export default function DashboardComunalPage() {
     useState<EstadoRealtime>("conectando");
   const [aprobandoId, setAprobandoId] = useState<number | null>(null);
   const [errorAprobar, setErrorAprobar] = useState<string | null>(null);
+  const [llamadaActivaTicketId, setLlamadaActivaTicketId] = useState<
+    number | null
+  >(null);
   const [llamandoId, setLlamandoId] = useState<number | null>(null);
   const [resultadoLlamada, setResultadoLlamada] = useState<{
     ticketId: number;
@@ -795,6 +799,19 @@ export default function DashboardComunalPage() {
                         </a>
                       )}
                     </div>
+
+                    {(ticketDestacado.estado === "aprobado" ||
+                      llamadaActivaTicketId === ticketDestacado.id) && (
+                      <LlamadaAgenteButton
+                        ticketId={ticketDestacado.id}
+                        apiUrl={API_URL}
+                        onEstadoChange={(activa) =>
+                          setLlamadaActivaTicketId(
+                            activa ? ticketDestacado.id : null
+                          )
+                        }
+                      />
+                    )}
 
                     {ticketDestacado.estado === "aprobado" && (
                       <div className="space-y-2 pt-1">
