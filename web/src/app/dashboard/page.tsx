@@ -21,6 +21,8 @@ import {
   RefreshCw,
   PhoneCall,
   Maximize2,
+  Minimize2,
+  Expand,
   ChevronRight,
   QrCode,
   ArrowUpRight,
@@ -30,15 +32,17 @@ import LlamadaAgenteButton from "@/components/LlamadaAgenteButton";
 import { SimuladorTemporalBar } from "@/components/SimuladorTemporalBar";
 import { ComparadorAntesDespues } from "@/components/ComparadorAntesDespues";
 import { ModalQrTicket } from "@/components/ModalQrTicket";
+import { MedidorRiesgoIA } from "@/components/MedidorRiesgoIA";
 import {
-  ESCENARIO_AGO2024,
   ESCENARIO_REAL,
+  PASOS_FRENTE_72H,
   evaluarTicketEnTemporal,
   formatearDecimalCl,
   resumirSimulacion,
   type EscenarioTemporal,
   type EvaluacionTemporal,
 } from "@/lib/simulador";
+import { calcularRutaPreventiva } from "@/lib/ruta";
 import {
   PASOS_SEGUIMIENTO,
   ETIQUETA_ESTADO,
@@ -228,17 +232,91 @@ export default function DashboardComunalPage() {
   } | null>(null);
   const [escenarioTemporal, setEscenarioTemporal] =
     useState<EscenarioTemporal>(ESCENARIO_REAL);
+  const [reproduciendoFrente, setReproduciendoFrente] = useState(false);
+  const [pasoFrenteIdx, setPasoFrenteIdx] = useState<number | null>(null);
+  const [rutaActiva, setRutaActiva] = useState(false);
+  const [mapaExpandido, setMapaExpandido] = useState(false);
   const [mostrarQrModal, setMostrarQrModal] = useState(false);
   const mapaCardRef = useRef<HTMLDivElement | null>(null);
 
+  const handleCambioEscenario = (nuevo: EscenarioTemporal) => {
+    setReproduciendoFrente(false);
+    if (!nuevo.activo) {
+      setPasoFrenteIdx(null);
+    }
+    setEscenarioTemporal(nuevo);
+  };
+
+  const iniciarOAlternarPlay72h = () => {
+    if (reproduciendoFrente) {
+      setReproduciendoFrente(false);
+      return;
+    }
+    const reiniciar =
+      pasoFrenteIdx === null || pasoFrenteIdx >= PASOS_FRENTE_72H.length - 1;
+    const inicio = reiniciar ? 0 : pasoFrenteIdx;
+    const paso = PASOS_FRENTE_72H[inicio];
+    setPasoFrenteIdx(inicio);
+    setEscenarioTemporal({
+      activo: true,
+      preset: inicio === PASOS_FRENTE_72H.length - 1 ? "ago2024" : "personalizado",
+      rafagaKmh: paso.rafagaKmh,
+      lluviaMm: paso.lluviaMm,
+    });
+    setReproduciendoFrente(true);
+  };
+
   const toggleTemporalRapido = () => {
     if (escenarioTemporal.activo) {
+      setReproduciendoFrente(false);
+      setPasoFrenteIdx(null);
       setEscenarioTemporal(ESCENARIO_REAL);
       return;
     }
-    setEscenarioTemporal(ESCENARIO_AGO2024);
-    mapaCardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const paso0 = PASOS_FRENTE_72H[0];
+    setPasoFrenteIdx(0);
+    setEscenarioTemporal({
+      activo: true,
+      preset: "personalizado",
+      rafagaKmh: paso0.rafagaKmh,
+      lluviaMm: paso0.lluviaMm,
+    });
+    setReproduciendoFrente(true);
+    mapaCardRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
+
+  useEffect(() => {
+    if (!reproduciendoFrente) return;
+    const actual = pasoFrenteIdx ?? 0;
+    if (actual >= PASOS_FRENTE_72H.length - 1) return;
+    const id = window.setTimeout(() => {
+      const siguiente = actual + 1;
+      const paso = PASOS_FRENTE_72H[siguiente];
+      const esFinal = siguiente === PASOS_FRENTE_72H.length - 1;
+      setPasoFrenteIdx(siguiente);
+      setEscenarioTemporal({
+        activo: true,
+        preset: esFinal ? "ago2024" : "personalizado",
+        rafagaKmh: paso.rafagaKmh,
+        lluviaMm: paso.lluviaMm,
+      });
+      if (esFinal) {
+        setReproduciendoFrente(false);
+      }
+    }, 520);
+    return () => window.clearTimeout(id);
+  }, [reproduciendoFrente, pasoFrenteIdx]);
+
+  useEffect(() => {
+    if (!mapaExpandido) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !mostrarQrModal) {
+        setMapaExpandido(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mapaExpandido, mostrarQrModal]);
 
   const seleccionar = (t: Ticket, enfocar: boolean) => {
     setErrorAprobar(null);
@@ -552,6 +630,25 @@ export default function DashboardComunalPage() {
     [tickets, evaluacionesTemporales, escenarioTemporal]
   );
 
+  const rutaPreventiva = useMemo(
+    () =>
+      calcularRutaPreventiva(
+        tickets,
+        evaluacionesTemporales,
+        escenarioTemporal.activo
+      ),
+    [tickets, evaluacionesTemporales, escenarioTemporal.activo]
+  );
+
+  const ordenRutaPorTicket = useMemo(() => {
+    const mapa = new Map<number, number>();
+    if (!rutaActiva) return mapa;
+    for (const p of rutaPreventiva.paradas) {
+      mapa.set(p.ticket.id, p.orden);
+    }
+    return mapa;
+  }, [rutaActiva, rutaPreventiva]);
+
   const ticketsOrdenados = useMemo(() => {
     if (!escenarioTemporal.activo) {
       return [...tickets].sort(compararUrgencia);
@@ -843,6 +940,221 @@ export default function DashboardComunalPage() {
 
           <section className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
             <div className="flex flex-col gap-4 xl:col-span-7">
+              {mapaExpandido && (
+                <div
+                  aria-hidden="true"
+                  onClick={() => setMapaExpandido(false)}
+                  className="fixed inset-0 z-30 bg-navy/75 backdrop-blur-xs"
+                />
+              )}
+
+              <div
+                ref={mapaCardRef}
+                className={
+                  mapaExpandido
+                    ? "fixed inset-3 z-40 flex flex-col overflow-hidden rounded-2xl border border-slate-700 bg-navy p-4 text-white shadow-2xl sm:inset-5"
+                    : ""
+                }
+              >
+                <Card
+                  as="section"
+                  aria-labelledby="titulo-mapa"
+                  className={
+                    mapaExpandido
+                      ? "flex h-full flex-col gap-3 border-0 bg-transparent p-0 text-white shadow-none"
+                      : "space-y-3"
+                  }
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h2
+                        id="titulo-mapa"
+                        className={`text-sm font-bold ${
+                          mapaExpandido ? "text-white" : "text-slate-900"
+                        }`}
+                      >
+                        {mapaExpandido
+                          ? "Sala de Crisis · Mapa comunal en vivo"
+                          : "Mapa comunal"}
+                      </h2>
+                      <p
+                        className={`text-xs ${
+                          mapaExpandido ? "text-slate-300" : "text-slate-600"
+                        }`}
+                      >
+                        {escenarioTemporal.activo
+                          ? "Radar de temporal activo · toca cualquier punto para inspeccionar el riesgo."
+                          : "Toca un punto para ver su detalle o simula un frente de 72 h."}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setVerTodos((n) => n + 1)}
+                        className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
+                          mapaExpandido
+                            ? "border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700"
+                            : "border-line-strong bg-white text-slate-800 hover:bg-slate-50"
+                        }`}
+                      >
+                        <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Ver todos
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={mapaExpandido}
+                        onClick={() => setMapaExpandido((v) => !v)}
+                        className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
+                          mapaExpandido
+                            ? "border-amber-400/50 bg-amber-400 text-slate-950 hover:bg-amber-300"
+                            : "border-navy bg-navy text-white hover:bg-slate-800"
+                        }`}
+                      >
+                        {mapaExpandido ? (
+                          <>
+                            <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Salir de Sala de Crisis
+                          </>
+                        ) : (
+                          <>
+                            <Expand className="h-3.5 w-3.5" aria-hidden="true" />
+                            Sala de Crisis
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <SimuladorTemporalBar
+                    escenario={escenarioTemporal}
+                    resumen={resumenSimulacion}
+                    onChange={handleCambioEscenario}
+                    reproduciendo={reproduciendoFrente}
+                    pasoFrenteIdx={pasoFrenteIdx}
+                    onTogglePlay72h={iniciarOAlternarPlay72h}
+                    rutaActiva={rutaActiva}
+                    ruta={rutaPreventiva}
+                    onToggleRuta={() => setRutaActiva((v) => !v)}
+                    onSelectTicketRuta={(t) => {
+                      seleccionar(t, true);
+                      if (mapaExpandido) setMapaExpandido(false);
+                    }}
+                    onFocoNuevoCritico={
+                      ticketNuevoCriticoDemo
+                        ? () => {
+                            seleccionar(ticketNuevoCriticoDemo, true);
+                            if (mapaExpandido) setMapaExpandido(false);
+                          }
+                        : undefined
+                    }
+                    onFocoProtegido={
+                      ticketProtegidoDemo
+                        ? () => {
+                            seleccionar(ticketProtegidoDemo, true);
+                            if (mapaExpandido) setMapaExpandido(false);
+                          }
+                        : undefined
+                    }
+                  />
+
+                  <div
+                    className={`relative w-full overflow-hidden rounded-xl border ${
+                      mapaExpandido
+                        ? "min-h-0 flex-1 border-slate-700"
+                        : "h-72 border-slate-200 sm:h-[420px]"
+                    }`}
+                  >
+                    <MapaComunal
+                      tickets={tickets}
+                      ticketActivo={ticketDestacado}
+                      onSelectTicket={(t) => seleccionar(t, false)}
+                      enfoque={enfoque}
+                      verTodos={verTodos}
+                      simulacionActiva={escenarioTemporal.activo}
+                      evaluaciones={evaluacionesTemporales}
+                      rutaActiva={rutaActiva}
+                      ruta={rutaPreventiva}
+                      expandido={mapaExpandido}
+                    />
+                    {escenarioTemporal.activo && (
+                      <div
+                        aria-live="polite"
+                        className="pointer-events-none absolute top-3 right-3 z-[400] inline-flex items-center gap-1.5 rounded-full bg-navy/90 px-3 py-1 text-2xs font-bold tracking-wide text-white shadow-md ring-1 ring-red-400/50 backdrop-blur-xs"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`h-2 w-2 rounded-full ${
+                            reproduciendoFrente
+                              ? "animate-pulse bg-amber-400"
+                              : "bg-red-400"
+                          }`}
+                        />
+                        RADAR TEMPORAL · {escenarioTemporal.rafagaKmh} km/h ·{" "}
+                        {escenarioTemporal.lluviaMm} mm
+                      </div>
+                    )}
+                    {rutaActiva && rutaPreventiva.paradas.length >= 2 && (
+                      <div className="pointer-events-none absolute bottom-3 left-3 z-[400] inline-flex items-center gap-1.5 rounded-full bg-navy/90 px-3 py-1 text-2xs font-bold text-sky-200 shadow-md ring-1 ring-sky-400/50 backdrop-blur-xs">
+                        RUTA ÓPTIMA · {rutaPreventiva.paradas.length} paradas ·{" "}
+                        {rutaPreventiva.distanciaTotalKm.toFixed(1).replace(".", ",")} km
+                      </div>
+                    )}
+                  </div>
+
+                  <ul
+                    aria-label="Leyenda"
+                    className={`flex flex-wrap items-center gap-4 text-xs ${
+                      mapaExpandido ? "text-slate-300" : "text-slate-600"
+                    }`}
+                  >
+                    {[
+                      ["bg-riesgo-critico", "Crítico"],
+                      ["bg-riesgo-medio", "Medio"],
+                      ["bg-riesgo-bajo", "Bajo"],
+                      ["bg-riesgo-pendiente", "Sin evaluar"],
+                    ].map(([clase, texto]) => (
+                      <li key={texto} className="flex items-center gap-1.5">
+                        <span
+                          aria-hidden="true"
+                          className={`h-2.5 w-2.5 rounded-full ring-1 ring-slate-900/40 ${clase}`}
+                        />
+                        {texto}
+                      </li>
+                    ))}
+                    {escenarioTemporal.activo && (
+                      <li
+                        className={`flex items-center gap-1.5 font-semibold ${
+                          mapaExpandido ? "text-emerald-300" : "text-emerald-800"
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-600 text-[9px] font-bold text-white ring-1 ring-emerald-900/30"
+                        >
+                          ✓
+                        </span>
+                        Protegido por poda previa
+                      </li>
+                    )}
+                    {rutaActiva && rutaPreventiva.paradas.length >= 2 && (
+                      <li
+                        className={`flex items-center gap-1.5 font-semibold ${
+                          mapaExpandido ? "text-sky-300" : "text-brand"
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`inline-block h-1 w-4 rounded-full ${
+                            escenarioTemporal.activo ? "bg-sky-400" : "bg-brand"
+                          }`}
+                        />
+                        Ruta preventiva (1 → {rutaPreventiva.paradas.length})
+                      </li>
+                    )}
+                  </ul>
+                </Card>
+              </div>
+
               <Card as="section" aria-labelledby="titulo-lista" className="p-0">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4 pb-2">
                   <div className="flex items-center gap-2">
@@ -867,7 +1179,7 @@ export default function DashboardComunalPage() {
                     Aún no hay reportes en tu comuna.
                   </p>
                 ) : (
-                  <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100">
+                  <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100">
                     {ticketsOrdenados.map((t) => {
                       const activo = ticketDestacado?.id === t.id;
                       const espera = t.estado === "analizado";
@@ -877,6 +1189,7 @@ export default function DashboardComunalPage() {
                         : undefined;
                       const nivelLista =
                         escenarioTemporal.activo && ev ? ev.nivelSimulado : t.riesgo;
+                      const ordenParada = ordenRutaPorTicket.get(t.id);
                       return (
                         <li key={t.id}>
                           <button
@@ -901,6 +1214,11 @@ export default function DashboardComunalPage() {
                             )}
                             <span className="min-w-0 flex-1">
                               <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                                {ordenParada && (
+                                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand text-2xs font-extrabold text-white">
+                                    {ordenParada}
+                                  </span>
+                                )}
                                 <span className="truncate">
                                   #{t.id} · {t.direccion ?? `${t.lat.toFixed(4)}, ${t.lng.toFixed(4)}`}
                                 </span>
@@ -944,95 +1262,6 @@ export default function DashboardComunalPage() {
                   </ul>
                 )}
               </Card>
-
-              <div ref={mapaCardRef}>
-              <Card as="section" aria-labelledby="titulo-mapa" className="space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h2 id="titulo-mapa" className="text-sm font-bold text-slate-900">
-                      Mapa comunal
-                    </h2>
-                    <p className="text-xs text-slate-600">
-                      Toca un punto para ver su detalle.
-                    </p>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    className="min-h-9 px-3 text-xs"
-                    onClick={() => setVerTodos((n) => n + 1)}
-                  >
-                    <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Ver todos
-                  </Button>
-                </div>
-
-                <SimuladorTemporalBar
-                  escenario={escenarioTemporal}
-                  resumen={resumenSimulacion}
-                  onChange={setEscenarioTemporal}
-                  onFocoNuevoCritico={
-                    ticketNuevoCriticoDemo
-                      ? () => seleccionar(ticketNuevoCriticoDemo, true)
-                      : undefined
-                  }
-                  onFocoProtegido={
-                    ticketProtegidoDemo
-                      ? () => seleccionar(ticketProtegidoDemo, true)
-                      : undefined
-                  }
-                />
-
-                <div className="relative h-72 w-full overflow-hidden rounded-xl border border-slate-200 sm:h-[420px]">
-                  <MapaComunal
-                    tickets={tickets}
-                    ticketActivo={ticketDestacado}
-                    onSelectTicket={(t) => seleccionar(t, false)}
-                    enfoque={enfoque}
-                    verTodos={verTodos}
-                    simulacionActiva={escenarioTemporal.activo}
-                    evaluaciones={evaluacionesTemporales}
-                  />
-                  {escenarioTemporal.activo && (
-                    <div
-                      aria-live="polite"
-                      className="pointer-events-none absolute top-3 right-3 z-[400] inline-flex items-center gap-1.5 rounded-full bg-navy/90 px-3 py-1 text-2xs font-bold tracking-wide text-white shadow-md ring-1 ring-red-400/50 backdrop-blur-xs"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="h-2 w-2 rounded-full bg-red-400"
-                      />
-                      SIMULACIÓN · {escenarioTemporal.rafagaKmh} km/h ·{" "}
-                      {escenarioTemporal.lluviaMm} mm
-                    </div>
-                  )}
-                </div>
-
-                <ul aria-label="Leyenda" className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
-                  {[
-                    ["bg-riesgo-critico", "Crítico"],
-                    ["bg-riesgo-medio", "Medio"],
-                    ["bg-riesgo-bajo", "Bajo"],
-                    ["bg-riesgo-pendiente", "Sin evaluar"],
-                  ].map(([clase, texto]) => (
-                    <li key={texto} className="flex items-center gap-1.5">
-                      <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ring-1 ring-slate-900/40 ${clase}`} />
-                      {texto}
-                    </li>
-                  ))}
-                  {escenarioTemporal.activo && (
-                    <li className="flex items-center gap-1.5 font-semibold text-emerald-800">
-                      <span
-                        aria-hidden="true"
-                        className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-600 text-[9px] font-bold text-white ring-1 ring-emerald-900/30"
-                      >
-                        ✓
-                      </span>
-                      Protegido por poda previa
-                    </li>
-                  )}
-                </ul>
-              </Card>
-              </div>
             </div>
 
             <div className="flex flex-col gap-4 xl:col-span-5">
@@ -1221,6 +1450,12 @@ export default function DashboardComunalPage() {
                       {ticketDestacado.direccion ??
                         `${ticketDestacado.lat.toFixed(4)}, ${ticketDestacado.lng.toFixed(4)}`}
                     </p>
+
+                    <MedidorRiesgoIA
+                      ticket={ticketDestacado}
+                      evaluacion={evDestacado}
+                      escenario={escenarioTemporal}
+                    />
 
                     <dl className="grid grid-cols-2 gap-2.5 rounded-xl bg-slate-50 p-3 text-sm">
                       <div className="space-y-0.5">

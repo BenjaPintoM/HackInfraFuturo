@@ -19,6 +19,25 @@ export const MAPA_BASE = CARTO_API_KEY
       maxZoom: 19,
     };
 
+/** Capa oscura estilo radar para el Simulador de Temporal / Sala de Crisis. */
+export const MAPA_OSCURO = CARTO_API_KEY
+  ? {
+      url: `https://{s}.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(
+        CARTO_API_KEY
+      )}`,
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      subdomains: "abcd" as string | undefined,
+      maxZoom: 20,
+    }
+  : {
+      url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      subdomains: "abcd" as string | undefined,
+      maxZoom: 20,
+    };
+
 export function prefiereMenosMovimiento(): boolean {
   return (
     typeof window !== "undefined" &&

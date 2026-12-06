@@ -110,6 +110,27 @@ export const ESCENARIO_AGO2024: EscenarioTemporal = {
   lluviaMm: 35,
 };
 
+export interface PasoFrente72h {
+  hora: number;
+  etiqueta: string;
+  rafagaKmh: number;
+  lluviaMm: number;
+}
+
+/** Curva progresiva de 72 h para la animación en vivo del frente (de calma a pico Ago-2024). */
+export const PASOS_FRENTE_72H: readonly PasoFrente72h[] = [
+  { hora: 0, etiqueta: "H+0 · Calma", rafagaKmh: 18, lluviaMm: 0 },
+  { hora: 8, etiqueta: "H+8 · Brisa", rafagaKmh: 24, lluviaMm: 0 },
+  { hora: 16, etiqueta: "H+16 · Ingresa frente", rafagaKmh: 32, lluviaMm: 4 },
+  { hora: 24, etiqueta: "H+24 · Viento moderado", rafagaKmh: 42, lluviaMm: 8 },
+  { hora: 32, etiqueta: "H+32 · Frente activo", rafagaKmh: 52, lluviaMm: 14 },
+  { hora: 40, etiqueta: "H+40 · Ráfagas fuertes", rafagaKmh: 62, lluviaMm: 20 },
+  { hora: 48, etiqueta: "H+48 · Temporal severo", rafagaKmh: 72, lluviaMm: 26 },
+  { hora: 56, etiqueta: "H+56 · Intensificación", rafagaKmh: 80, lluviaMm: 32 },
+  { hora: 64, etiqueta: "H+64 · Pico Ago-2024", rafagaKmh: 85, lluviaMm: 35 },
+  { hora: 72, etiqueta: "H+72 · Pico sostenido", rafagaKmh: 85, lluviaMm: 35 },
+];
+
 export interface EvaluacionTemporal {
   ticketId: number;
   puntajeVisual: number | null;
