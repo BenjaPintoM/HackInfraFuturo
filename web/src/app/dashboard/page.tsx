@@ -16,6 +16,7 @@ import {
   Wind,
   Sparkles,
   ListChecks,
+  LogOut,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 import {
@@ -148,6 +149,14 @@ export default function DashboardComunalPage() {
   const [estadoRealtime, setEstadoRealtime] =
     useState<EstadoRealtime>("conectando");
   const router = useRouter();
+  const handleCerrarSesion = async () => {
+    try {
+      const supabase = getSupabaseClient();
+      await supabase.auth.signOut();
+    } finally {
+      router.replace("/");
+    }
+  };
   const [autorizado, setAutorizado] = useState(false);
   const [aprobandoId, setAprobandoId] = useState<number | null>(null);
   const [errorAprobar, setErrorAprobar] = useState<string | null>(null);
@@ -477,6 +486,14 @@ export default function DashboardComunalPage() {
                 <ArrowLeftRight className="h-4 w-4" />
                 Cambiar perfil
               </Link>
+              <button
+                type="button"
+                onClick={handleCerrarSesion}
+                className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-slate-300 transition hover:bg-slate-800/70 hover:text-white"
+              >
+                <LogOut className="h-4 w-4" />
+                Cerrar sesión
+              </button>
             </nav>
           </div>
 
@@ -491,6 +508,23 @@ export default function DashboardComunalPage() {
 
       <div className="flex-1 flex flex-col min-w-0">
         <main className="mx-auto w-full max-w-[1360px] flex-1 space-y-4 p-5 sm:p-7">
+          <div className="flex items-center justify-end gap-2 lg:hidden">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5" />
+              Cambiar perfil
+            </Link>
+            <button
+              type="button"
+              onClick={handleCerrarSesion}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Cerrar sesión
+            </button>
+          </div>
           <header className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-[11px] font-bold tracking-wider text-brand uppercase">
