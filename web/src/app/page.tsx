@@ -283,7 +283,6 @@ export default function HomePage() {
           <div
             id="login-card"
             className="scroll-mt-24 flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7"
-            className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7"
           >
             <div>
               <div className="mb-3 flex items-center justify-between">
