@@ -41,6 +41,16 @@ Pipeline de IA con un video local (sin Supabase): `python -m app.ia video.mp4 <l
 
 Ambos reciben el mismo prompt y el mismo JSON Schema del contrato. Si todos fallan, el ticket solo se descarta cuando **todos** devolvieron salidas inválidas. Ante falta de saldo, una key inválida o un servicio caído, se queda en `recibido`.
 
+## Modo demo (#22)
+
+`DEMO=1` protege la demo en vivo ante fallas de red o de la IA. La visión, el clima y la verificación de la foto del después pasan por `app/ia/demo.py`:
+
+1. Si ya existe una grabación para esa entrada (mismo video, mismas coordenadas o mismas fotos), se reproduce al instante.
+2. Si no existe, se llama al servicio real y su respuesta se graba en `backend/demo_cache/`.
+3. Si el servicio real falla, se usa el escenario de respaldo `_default.json`, que deja el caso como crítico.
+
+Con `DEMO=0`, que es el valor por defecto, no se lee ni se escribe nada en disco. El detalle y cómo grabar el video de la demo están en [`demo_cache/README.md`](demo_cache/README.md).
+
 ## Oficio PDF (#15)
 
 Cuando la IA confirma el despeje con la foto del después y el ticket pasa a `cerrado`, se emite el oficio de respaldo en segundo plano:

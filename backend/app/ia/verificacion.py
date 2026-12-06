@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 
 from app.contrato import VerificacionDespeje
+from app.ia import demo
 from app.ia.vision import ErrorVision, Proveedor, _imagen, en_cascada, schema_contrato
 
 MAX_DESCRIPCION = 200
@@ -95,9 +96,28 @@ def verificar_despeje(
     proveedores: list[Proveedor] | None = None,
     intentos: int = 2,
 ) -> VerificacionDespeje:
-    """Compara antes/después. Lanza ErrorVision / ErrorConfiguracion / ErrorServicioIA si falla."""
+    """Compara antes/después. Lanza ErrorVision / ErrorConfiguracion / ErrorServicioIA si falla.
+
+    Con DEMO=1 se graba y reproduce por contenido de las fotos (app.ia.demo).
+    """
     if not foto_despues:
         raise ErrorVision("No hay foto del después para verificar")
+    return demo.con_cache(
+        "verificacion",
+        demo.clave_bytes(foto_despues, foto_antes or b""),
+        lambda: _verificar_real(foto_despues, foto_antes, http=http, proveedores=proveedores, intentos=intentos),
+        VerificacionDespeje,
+    )
+
+
+def _verificar_real(
+    foto_despues: bytes,
+    foto_antes: bytes | None,
+    *,
+    http: httpx.Client | None,
+    proveedores: list[Proveedor] | None,
+    intentos: int,
+) -> VerificacionDespeje:
     return en_cascada(
         lambda prov: construir_payload(
             foto_despues, foto_antes, prov.modelo, imagen_como_objeto=prov.imagen_como_objeto

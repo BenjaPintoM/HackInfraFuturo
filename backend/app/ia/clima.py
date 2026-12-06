@@ -8,6 +8,7 @@ import httpx
 from pydantic import ValidationError
 
 from app.contrato import Clima
+from app.ia import demo
 
 URL_OPEN_METEO = "https://api.open-meteo.com/v1/forecast"
 HORIZONTE_HORAS = 72
@@ -65,7 +66,27 @@ def obtener_clima(
     http: httpx.Client | None = None,
     ahora: datetime | None = None,
 ) -> Clima:
-    """Obtiene ráfaga máxima y lluvia acumulada de las próximas 72 h en Open-Meteo."""
+    """Obtiene ráfaga máxima y lluvia acumulada de las próximas 72 h en Open-Meteo.
+
+    Con DEMO=1 se graba y reproduce por coordenadas (≈100 m); al reproducir, las horas se
+    trasladan al momento actual (app.ia.demo.rebasar_clima).
+    """
+    return demo.con_cache(
+        "clima",
+        demo.clave_coordenadas(lat, lng),
+        lambda: _obtener_clima_real(lat, lng, http=http, ahora=ahora),
+        Clima,
+        al_reproducir=lambda c: demo.rebasar_clima(c, ahora),
+    )
+
+
+def _obtener_clima_real(
+    lat: float,
+    lng: float,
+    *,
+    http: httpx.Client | None,
+    ahora: datetime | None,
+) -> Clima:
     params: dict[str, object] = {
         "latitude": lat,
         "longitude": lng,

@@ -27,6 +27,7 @@ from pydantic import ValidationError
 from app.config import settings
 from app.contrato import AnalisisVision
 from app.ia.frames import Fotograma
+from app.ia import demo
 
 log = logging.getLogger(__name__)
 
@@ -212,9 +213,30 @@ def analizar_fotogramas(
     proveedores: list[Proveedor] | None = None,
     intentos: int = 2,
 ) -> AnalisisVision:
-    """Devuelve el AnalisisVision del primer proveedor que responda bien (ver en_cascada)."""
+    """Devuelve el AnalisisVision del primer proveedor que responda bien (ver en_cascada).
+
+    Con DEMO=1 se graba y reproduce por contenido de los fotogramas (app.ia.demo).
+    """
     if not fotogramas:
         raise ErrorVision("No hay fotogramas para analizar")
+    analisis = demo.con_cache(
+        "vision",
+        demo.clave_bytes(*(f.jpeg for f in fotogramas)),
+        lambda: _analizar_fotogramas_real(fotogramas, http=http, proveedores=proveedores, intentos=intentos),
+        AnalisisVision,
+    )
+    if analisis.fotograma_principal >= len(fotogramas):  # el escenario por defecto no conoce el video
+        analisis = analisis.model_copy(update={"fotograma_principal": 0})
+    return analisis
+
+
+def _analizar_fotogramas_real(
+    fotogramas: list[Fotograma],
+    *,
+    http: httpx.Client | None,
+    proveedores: list[Proveedor] | None,
+    intentos: int,
+) -> AnalisisVision:
     return en_cascada(
         lambda prov: construir_payload(fotogramas, prov.modelo, imagen_como_objeto=prov.imagen_como_objeto),
         lambda respuesta: _parsear(respuesta, len(fotogramas)),
