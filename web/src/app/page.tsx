@@ -179,7 +179,7 @@ export default function HomePage() {
                   {hasWhatsappConfigured ? "Escanea para reportar" : "QR de demostración"}
                 </p>
                 <p className="text-slate-500">
-                  {hasWhatsappConfigured ? "Abre chat con código sandbox" : "Sin número configurado"}
+                  {hasWhatsappConfigured ? "Abre el chat de GuardaRed" : "Sin número configurado"}
                 </p>
               </div>
             </div>
