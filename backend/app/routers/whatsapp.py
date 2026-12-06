@@ -1,8 +1,7 @@
 """Webhook de WhatsApp (Meta WhatsApp Cloud API).
 
-#3: verifica el webhook, valida la firma de Meta, registra el mensaje y responde.
-#6 agregará aquí la unión de video + ubicación (reportes_pendientes), Nominatim y la
-creación del ticket.
+#3: verifica el webhook, valida la firma de Meta y registra el mensaje.
+#6: cada mensaje pasa a app.services.ingesta_whatsapp (video + ubicación → ticket).
 
 Por qué Meta y no Twilio: el número de prueba de Twilio ("Try out WhatsApp") solo envía
 plantillas fijas y no acepta respuestas TwiML, así que no puede contestar ni avisar el
@@ -20,31 +19,21 @@ from __future__ import annotations
 import hashlib
 import hmac
 import logging
-from dataclasses import dataclass
+from collections import OrderedDict
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, Response, status
 
 from app.config import settings
+from app.services.ingesta_whatsapp import Ingesta, MensajeEntrante
+from app.services.reportes import get_reportes_repo
 from app.services.whatsapp import MetaWhatsAppService, mask_phone
 
 log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/webhook", tags=["whatsapp"])
 
-# --- Modelo mínimo de un mensaje entrante --------------------------------------------
-
-
-@dataclass(frozen=True)
-class MensajeEntrante:
-    id: str
-    telefono: str  # E.164 (+569...), formato del contrato
-    tipo: str  # text | video | location | image | audio | ...
-    texto: str = ""
-    media_id: str | None = None
-    media_tipo: str = ""
-    lat: float | None = None
-    lng: float | None = None
+# --- Mensajes entrantes ----------------------------------------------------------
 
 
 def telefono_e164(wa_id: str) -> str:
@@ -119,13 +108,32 @@ def verificar_webhook(
     raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Token de verificación inválido")
 
 
-def respuesta_para(m: MensajeEntrante) -> str:
-    # Respuesta provisoria de #3; #6 la reemplaza por el flujo completo.
-    if m.tipo == "video":
-        return "✅ Video recibido. Ahora toca 📎 → Ubicación → \"Enviar mi ubicación actual\"."
-    if m.tipo == "location" and m.lat is not None and m.lng is not None:
-        return f"📍 Ubicación recibida ({m.lat:.5f}, {m.lng:.5f})."
-    return "Hola 👋 Soy GuardaRed. Envíanos un video de la rama cerca del cable y tu ubicación."
+# Meta reintenta si no recibe 200 a tiempo: se ignoran ids ya vistos para no crear
+# tickets duplicados (memoria del proceso; basta para un solo worker).
+_vistos: OrderedDict[str, None] = OrderedDict()
+MAX_VISTOS = 1000
+
+
+def ya_visto(mensaje_id: str) -> bool:
+    if not mensaje_id:
+        return False
+    if mensaje_id in _vistos:
+        return True
+    _vistos[mensaje_id] = None
+    if len(_vistos) > MAX_VISTOS:
+        _vistos.popitem(last=False)
+    return False
+
+
+def procesar_mensaje(m: MensajeEntrante) -> None:
+    """Tarea en segundo plano: une video + ubicación, crea el ticket y lo analiza."""
+    try:
+        ingesta = Ingesta(get_reportes_repo(), enviar_whatsapp)
+    except Exception:
+        log.exception("No se pudo iniciar la ingesta (¿faltan credenciales de Supabase?)")
+        enviar_whatsapp(m.telefono, "Tuvimos un problema registrando tu reporte 😓. Inténtalo de nuevo en unos minutos.")
+        return
+    ingesta.manejar(m)
 
 
 @router.post("/whatsapp")
@@ -142,6 +150,9 @@ async def recibir_whatsapp(request: Request, tareas: BackgroundTasks) -> Respons
     for m in extraer_mensajes(datos):
         log.info("WhatsApp de %s: tipo=%s texto=%r media=%s(%s) ubicacion=%s,%s",
                  mask_phone(m.telefono), m.tipo, m.texto[:80], m.media_id, m.media_tipo, m.lat, m.lng)
-        # Meta exige un 200 rápido (si no, reintenta): la respuesta sale en segundo plano.
-        tareas.add_task(enviar_whatsapp, m.telefono, respuesta_para(m))
+        if ya_visto(m.id):
+            log.info("Mensaje %s repetido por Meta: se ignora", m.id)
+            continue
+        # Meta exige un 200 rápido (si no, reintenta): todo lo demás va en segundo plano.
+        tareas.add_task(procesar_mensaje, m)
     return Response(status_code=status.HTTP_200_OK)
