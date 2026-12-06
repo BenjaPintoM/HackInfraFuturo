@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
   MapPin,
@@ -12,20 +13,27 @@ import {
   Wrench,
   Upload,
   ExternalLink,
+  Clock,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 import {
   ETIQUETA_ESTADO,
-  COLOR_RIESGO,
   type Ticket,
+  type NivelRiesgo,
 } from "@/contracts/typescript/contrato";
 
+type TicketPublicoCuadrilla = Omit<Ticket, "reporter_phone">;
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-const STORAGE_BUCKET =
-  process.env.NEXT_PUBLIC_SUPABASE_BUCKET ?? "evidencias";
 
 const COLUMNAS_CUADRILLA =
-  "id, estado, riesgo, jurisdiccion, direccion, lat, lng, foto_antes_url, foto_despues_url, analisis, orden_url, created_at, updated_at";
+  "id, estado, riesgo, jurisdiccion, empresa_id, direccion, lat, lng, foto_antes_url, foto_despues_url, analisis, oficio_url, created_at, updated_at";
+
+const BADGE_RIESGO: Record<NivelRiesgo, { texto: string; clase: string }> = {
+  critico: { texto: "CRÍTICO", clase: "bg-riesgo-critico text-white" },
+  medio: { texto: "MEDIO", clase: "bg-riesgo-medio text-slate-950" },
+  bajo: { texto: "BAJO", clase: "bg-riesgo-bajo text-white" },
+};
 
 function extraerMensajeError(body: unknown, status: number): string {
   if (body && typeof body === "object" && "detail" in body) {
@@ -42,11 +50,16 @@ function extraerMensajeError(body: unknown, status: number): string {
       if (msgs.length > 0) return msgs.join(" · ");
     }
   }
-  return `Error ${status} al cerrar la orden`;
+  return `Error ${status} al subir la foto del después`;
 }
 
 export default function VistaCuadrillaPage() {
-  const [ordenes, setOrdenes] = useState<Ticket[]>([]);
+  const params = useParams<{ id?: string }>();
+  const rawOrdenId = Array.isArray(params?.id) ? params.id[0] : params?.id;
+  const ordenIdDesdeRuta = rawOrdenId ? Number(rawOrdenId) : null;
+
+  // TODO(#18): Filtrar por empresa_id del perfil autenticado cuando exista sesión/RLS
+  const [ordenes, setOrdenes] = useState<TicketPublicoCuadrilla[]>([]);
   const [ordenActivaId, setOrdenActivaId] = useState<number | null>(null);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
@@ -84,7 +97,9 @@ export default function VistaCuadrillaPage() {
           (payload) => {
             if (!montado) return;
             if (payload.eventType === "INSERT") {
-              const nuevo = payload.new as Ticket;
+              const raw = payload.new as Ticket;
+              const { reporter_phone: _omit, ...nuevo } = raw;
+              void _omit;
               if (["aprobado", "despachado", "cerrado"].includes(nuevo.estado)) {
                 setOrdenes((prev) =>
                   prev.some((t) => t.id === nuevo.id) ? prev : [nuevo, ...prev]
@@ -92,7 +107,9 @@ export default function VistaCuadrillaPage() {
                 setOrdenActivaId((prevId) => prevId ?? nuevo.id);
               }
             } else if (payload.eventType === "UPDATE") {
-              const actualizado = payload.new as Ticket;
+              const raw = payload.new as Ticket;
+              const { reporter_phone: _omit, ...actualizado } = raw;
+              void _omit;
               setOrdenes((prev) => {
                 const existe = prev.some((t) => t.id === actualizado.id);
                 if (
@@ -127,10 +144,17 @@ export default function VistaCuadrillaPage() {
         return;
       }
 
-      const lista = (data ?? []) as unknown as Ticket[];
+      const lista = (data ?? []) as unknown as TicketPublicoCuadrilla[];
       setOrdenes(lista);
-      const primeraPendiente = lista.find((t) => t.estado !== "cerrado");
-      setOrdenActivaId(primeraPendiente?.id ?? lista[0]?.id ?? null);
+
+      const ordenSolicitada =
+        ordenIdDesdeRuta && Number.isInteger(ordenIdDesdeRuta)
+          ? lista.find((t) => t.id === ordenIdDesdeRuta)
+          : undefined;
+      const primeraPendiente = lista.find((t) => t.estado === "despachado");
+      setOrdenActivaId(
+        ordenSolicitada?.id ?? primeraPendiente?.id ?? lista[0]?.id ?? null
+      );
       setCargando(false);
     }
 
@@ -146,7 +170,7 @@ export default function VistaCuadrillaPage() {
         }
       }
     };
-  }, []);
+  }, [ordenIdDesdeRuta]);
 
   useEffect(() => {
     return () => {
@@ -168,11 +192,13 @@ export default function VistaCuadrillaPage() {
     setPreviewUrl(file ? URL.createObjectURL(file) : null);
   };
 
-  const handleCerrarOrden = async (e: React.FormEvent) => {
+  const handleSubirFotoDespues = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ordenActiva) return;
     if (!archivoFoto) {
-      setErrorCierre("Debes tomar o adjuntar una fotografía del trabajo realizado.");
+      setErrorCierre(
+        "Debes tomar o adjuntar una fotografía del trabajo realizado."
+      );
       return;
     }
 
@@ -181,51 +207,33 @@ export default function VistaCuadrillaPage() {
     setMensajeExito(null);
 
     try {
-      const supabase = getSupabaseClient();
-      const extension = archivoFoto.name.split(".").pop() || "jpg";
-      const rutaArchivo = `tickets/${ordenActiva.id}/despues-${Date.now()}.${extension}`;
+      const fd = new FormData();
+      fd.append("file", archivoFoto);
 
-      const { error: uploadError } = await supabase.storage
-        .from(STORAGE_BUCKET)
-        .upload(rutaArchivo, archivoFoto, {
-          cacheControl: "3600",
-          upsert: true,
-        });
-
-      if (uploadError) {
-        throw new Error(
-          `No se pudo subir la imagen (${uploadError.message}). Verifica el bucket "${STORAGE_BUCKET}".`
-        );
-      }
-
-      const { data: publicData } = supabase.storage
-        .from(STORAGE_BUCKET)
-        .getPublicUrl(rutaArchivo);
-
-      const res = await fetch(`${API_URL}/api/tickets/${ordenActiva.id}/cerrar`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ foto_despues_url: publicData.publicUrl }),
-      });
+      const res = await fetch(
+        `${API_URL}/api/tickets/${ordenActiva.id}/foto-despues`,
+        {
+          method: "POST",
+          body: fd,
+        }
+      );
 
       if (!res.ok) {
         const body = await res.json().catch(() => null);
         throw new Error(extraerMensajeError(body, res.status));
       }
 
-      const ticketCerrado = (await res.json()) as Ticket;
+      const ticketActualizado = (await res.json()) as TicketPublicoCuadrilla;
       setOrdenes((prev) =>
-        prev.map((o) => (o.id === ticketCerrado.id ? ticketCerrado : o))
+        prev.map((o) => (o.id === ticketActualizado.id ? ticketActualizado : o))
       );
       setArchivoFoto(null);
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewUrl(null);
-      setMensajeExito(
-        `Orden #${ticketCerrado.id} verificada y cerrada correctamente.`
-      );
+      setMensajeExito("Foto recibida. Pendiente de verificación.");
     } catch (err) {
       setErrorCierre(
-        err instanceof Error ? err.message : "No se pudo completar el cierre"
+        err instanceof Error ? err.message : "No se pudo subir la foto"
       );
     } finally {
       setEnviandoCierre(false);
@@ -239,9 +247,16 @@ export default function VistaCuadrillaPage() {
     ? `https://waze.com/ul?ll=${ordenActiva.lat},${ordenActiva.lng}&navigate=yes`
     : "#";
 
+  const badgeRiesgo = ordenActiva?.riesgo
+    ? BADGE_RIESGO[ordenActiva.riesgo]
+    : null;
+
+  const fotoYaEnviadaEnDespachado =
+    ordenActiva?.estado === "despachado" &&
+    Boolean(ordenActiva.foto_despues_url);
+
   return (
     <div className="min-h-screen flex flex-col bg-surface-muted text-ink">
-      {/* Cabecera móvil compacta */}
       <header className="sticky top-0 z-30 bg-navy px-4 py-3.5 text-white shadow-xs">
         <div className="mx-auto flex max-w-md items-center justify-between">
           <div className="flex items-center gap-2">
@@ -271,7 +286,6 @@ export default function VistaCuadrillaPage() {
           </div>
         )}
 
-        {/* Selector horizontal de órdenes asignadas */}
         <section aria-label="Órdenes asignadas" className="space-y-2">
           <div className="flex items-center justify-between">
             <h1 className="text-xs font-bold tracking-wider text-slate-500 uppercase">
@@ -283,6 +297,7 @@ export default function VistaCuadrillaPage() {
           {cargando ? (
             <div
               role="status"
+              aria-live="polite"
               className="rounded-xl border border-slate-200 bg-white p-4 text-center text-xs text-slate-500"
             >
               Cargando órdenes de trabajo...
@@ -293,8 +308,8 @@ export default function VistaCuadrillaPage() {
                 Sin órdenes despachadas por ahora
               </p>
               <p className="text-xs text-slate-500">
-                Cuando la municipalidad apruebe un ticket, aparecerá aquí
-                automáticamente.
+                Cuando la municipalidad apruebe y se despache un ticket,
+                aparecerá aquí.
               </p>
             </div>
           ) : (
@@ -305,6 +320,7 @@ export default function VistaCuadrillaPage() {
                   <button
                     key={o.id}
                     type="button"
+                    aria-pressed={activa}
                     onClick={() => {
                       setOrdenActivaId(o.id);
                       setErrorCierre(null);
@@ -331,7 +347,6 @@ export default function VistaCuadrillaPage() {
           )}
         </section>
 
-        {/* Detalle de la orden activa */}
         {ordenActiva && (
           <>
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
@@ -346,12 +361,11 @@ export default function VistaCuadrillaPage() {
                   </h2>
                 </div>
 
-                {ordenActiva.riesgo && (
+                {badgeRiesgo && (
                   <span
-                    style={{ backgroundColor: COLOR_RIESGO[ordenActiva.riesgo] }}
-                    className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold text-white uppercase"
+                    className={`${badgeRiesgo.clase} shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase`}
                   >
-                    {ordenActiva.riesgo}
+                    {badgeRiesgo.texto}
                   </span>
                 )}
               </div>
@@ -369,7 +383,6 @@ export default function VistaCuadrillaPage() {
                 </p>
               )}
 
-              {/* Botones GPS: Google Maps y Waze */}
               <div className="grid grid-cols-2 gap-2.5 pt-1">
                 <a
                   href={googleMapsUrl}
@@ -384,7 +397,7 @@ export default function VistaCuadrillaPage() {
                   href={wazeUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-1.5 rounded-xl bg-navy py-3 text-xs font-semibold text-white transition hover:bg-slate-800"
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-navy py-3 text-xs font-semibold text-white transition hover:opacity-90"
                 >
                   <ExternalLink className="h-4 w-4" />
                   Abrir Waze
@@ -408,44 +421,74 @@ export default function VistaCuadrillaPage() {
               )}
             </section>
 
-            {/* Formulario de cierre en terreno */}
-            {ordenActiva.estado === "cerrado" ? (
+            {ordenActiva.estado === "aprobado" && (
+              <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 space-y-1.5">
+                <div className="flex items-center gap-2 text-amber-950">
+                  <Clock className="h-4 w-4 shrink-0 text-amber-700" />
+                  <h3 className="text-sm font-bold">
+                    Esperando confirmación del jefe de cuadrilla
+                  </h3>
+                </div>
+                <p className="text-xs text-amber-900">
+                  El despacho fue aprobado y está pendiente de aceptación por voz
+                  antes de habilitar la carga de evidencia posterior.
+                </p>
+              </section>
+            )}
+
+            {ordenActiva.estado === "cerrado" && (
               <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 space-y-3">
                 <div className="flex items-center gap-2 text-emerald-800">
                   <CheckCircle2 className="h-5 w-5 shrink-0" />
-                  <h3 className="text-sm font-bold">
-                    Orden cerrada y verificada
-                  </h3>
+                  <h3 className="text-sm font-bold">Orden cerrada</h3>
                 </div>
                 <p className="text-xs text-emerald-700">
-                  La evidencia posterior ya fue validada y el vecino recibió
-                  notificación del cierre.
+                  El ticket figura cerrado con registro fotográfico posterior.
                 </p>
                 {ordenActiva.foto_despues_url && (
                   <div className="h-44 overflow-hidden rounded-xl border border-emerald-200 bg-white">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={ordenActiva.foto_despues_url}
-                      alt={`Fotografía posterior de cierre de la orden #${ordenActiva.id}`}
+                      alt={`Fotografía posterior de la orden #${ordenActiva.id}`}
                       className="h-full w-full object-cover"
                     />
                   </div>
                 )}
               </section>
-            ) : (
+            )}
+
+            {ordenActiva.estado === "despachado" && (
               <form
-                onSubmit={handleCerrarOrden}
+                onSubmit={handleSubirFotoDespues}
                 className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4"
               >
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
-                    Cierre de trabajo en terreno
+                    Evidencia posterior en terreno
                   </h3>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Sube una foto del tendido despejado para que la IA verifique
-                    la poda y cierre el ticket.
+                    {fotoYaEnviadaEnDespachado
+                      ? "Foto enviada, en verificación. Puedes reemplazarla si necesitas subir otra toma."
+                      : "Sube una fotografía del trabajo realizado en el tendido."}
                   </p>
                 </div>
+
+                {fotoYaEnviadaEnDespachado && ordenActiva.foto_despues_url && (
+                  <div className="space-y-1.5">
+                    <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
+                      Foto enviada, en verificación
+                    </span>
+                    <div className="h-44 overflow-hidden rounded-xl border border-amber-200 bg-slate-100">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={ordenActiva.foto_despues_url}
+                        alt={`Foto del después enviada para la orden #${ordenActiva.id}`}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  </div>
+                )}
 
                 <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center transition hover:border-brand hover:bg-blue-50/40">
                   <Camera className="h-6 w-6 text-brand" />
@@ -455,7 +498,7 @@ export default function VistaCuadrillaPage() {
                       : "Tomar foto o seleccionar imagen"}
                   </span>
                   <span className="mt-0.5 text-[11px] text-slate-400">
-                    JPG, PNG o WebP · Cámara trasera recomendada
+                    JPG, PNG o WebP · Máximo 10 MB
                   </span>
                   <input
                     type="file"
@@ -471,7 +514,7 @@ export default function VistaCuadrillaPage() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={previewUrl}
-                      alt="Vista previa de fotografía posterior a la poda"
+                      alt="Vista previa de la foto del después"
                       className="h-full w-full object-cover"
                     />
                   </div>
@@ -501,9 +544,7 @@ export default function VistaCuadrillaPage() {
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-whatsapp py-3.5 text-sm font-semibold text-white transition hover:bg-whatsapp-hover disabled:opacity-50"
                 >
                   <Upload className="h-4 w-4" />
-                  {enviandoCierre
-                    ? "Subiendo y verificando con IA..."
-                    : "Subir foto y cerrar orden"}
+                  {enviandoCierre ? "Subiendo foto..." : "Subir foto del después"}
                 </button>
               </form>
             )}
