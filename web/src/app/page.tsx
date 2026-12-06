@@ -115,8 +115,10 @@ export default function HomePage() {
           "Este correo no tiene una cuenta institucional invitada.",
         );
       } else if (raw.toLowerCase().includes("rate limit")) {
+        // Sin correo nuevo, igual se muestra el campo del código para usar el de respaldo.
+        setAuthStep("sent");
         setAuthError(
-          "Se alcanzó el límite temporal de envíos. Usa el código/enlace de respaldo o intenta en unos minutos.",
+          "Se alcanzó el límite temporal de envíos de correo. Si tienes un código de respaldo, ingrésalo abajo; si no, intenta en unos minutos.",
         );
       } else {
         setAuthError(
