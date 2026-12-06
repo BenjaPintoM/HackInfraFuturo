@@ -14,6 +14,9 @@ import { getSupabaseClient } from "@/lib/supabase";
 import { Navbar } from "@/components/Navbar";
 import { Button, clasesBoton } from "@/components/ui";
 import { prefiereMenosMovimiento } from "@/lib/mapa";
+import Link from "next/link";
+import TarjetaRanking from "@/components/gamificacion/TarjetaRanking";
+import { obtenerRanking, type FilaRankingApi } from "@/lib/vecinos";
 
 export default function HomePage() {
   const router = useRouter();
@@ -25,6 +28,19 @@ export default function HomePage() {
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authMessage, setAuthMessage] = useState<string | null>(null);
+
+  const [ranking, setRanking] = useState<FilaRankingApi[]>([]);
+
+  useEffect(() => {
+    let activo = true;
+    const comunaId = Number(process.env.NEXT_PUBLIC_COMUNA_ID) || undefined;
+    obtenerRanking(comunaId).then((filas) => {
+      if (activo) setRanking(filas);
+    });
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   const rawWhatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "";
   const cleanWhatsappNumber = rawWhatsappNumber.replace(/\D/g, "");
@@ -205,6 +221,13 @@ export default function HomePage() {
                   ? "Graba un video corto de la rama y comparte tu ubicación. Te responderemos con un número de ticket."
                   : "El número de WhatsApp aún no está configurado en esta instalación."}
               </p>
+
+              <Link
+                href="/recompensas"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-whatsapp hover:underline"
+              >
+                Cómo ganar puntos →
+              </Link>
             </div>
 
             <div className="hidden items-center gap-3.5 rounded-xl border border-emerald-200/80 bg-white p-3 md:flex md:shrink-0">
@@ -382,6 +405,8 @@ export default function HomePage() {
             </p>
           </div>
         </section>
+
+        <TarjetaRanking filas={ranking} />
       </main>
     </div>
   );
