@@ -9,6 +9,7 @@ web/
 supabase/
 scripts/
 docs/
+demo/
 tmp/
 README.md
 
