@@ -18,7 +18,8 @@ import logging
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import Any
+from collections.abc import Callable
+from typing import Any, TypeVar
 
 import httpx
 from pydantic import ValidationError
@@ -28,6 +29,8 @@ from app.contrato import AnalisisVision
 from app.ia.frames import Fotograma
 
 log = logging.getLogger(__name__)
+
+T = TypeVar("T")
 
 URL_MISTRAL = "https://api.mistral.ai/v1/chat/completions"
 URL_GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
@@ -79,9 +82,14 @@ ERRORES_CONFIGURACION = {400, 401, 402, 403, 404, 422}
 ERRORES_TRANSITORIOS = {408, 429}
 
 
-@cache
 def schema_analisis() -> dict[str, Any]:
     """$defs.AnalisisVision del contrato con los $ref resueltos (los proveedores no siguen $ref)."""
+    return schema_contrato("AnalisisVision")
+
+
+@cache
+def schema_contrato(nombre: str) -> dict[str, Any]:
+    """Un $def del contrato con los $ref resueltos, listo para response_format json_schema."""
     raiz = json.loads(_SCHEMA_PATH.read_text())
     defs = raiz["$defs"]
 
@@ -94,7 +102,7 @@ def schema_analisis() -> dict[str, Any]:
             return [resolver(v) for v in nodo]
         return nodo
 
-    return resolver(defs["AnalisisVision"])
+    return resolver(defs[nombre])
 
 
 @dataclass(frozen=True)
@@ -121,8 +129,8 @@ def proveedores_configurados() -> list[Proveedor]:
     return [disponibles[n] for n in nombres]
 
 
-def _imagen(jpeg: bytes, como_objeto: bool = False) -> dict[str, Any]:
-    url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
+def _imagen(jpeg: bytes, como_objeto: bool = False, mime: str = "image/jpeg") -> dict[str, Any]:
+    url = f"data:{mime};base64," + base64.b64encode(jpeg).decode()
     return {"type": "image_url", "image_url": {"url": url} if como_objeto else url}
 
 
@@ -157,11 +165,17 @@ def _parsear(respuesta: dict[str, Any], n_fotogramas: int) -> AnalisisVision:
     return analisis
 
 
-def _llamar(prov: Proveedor, fotogramas: list[Fotograma], cliente: httpx.Client, intentos: int) -> AnalisisVision:
+def _llamar(
+    prov: Proveedor,
+    construir: Callable[[Proveedor], dict[str, Any]],
+    parsear: Callable[[dict[str, Any]], T],
+    cliente: httpx.Client,
+    intentos: int,
+) -> T:
     """Un proveedor, con 1 reintento solo para lo que puede arreglarse reintentando."""
     if not prov.api_key:
         raise ErrorConfiguracion(f"{prov.nombre}: falta la API key")
-    payload = construir_payload(fotogramas, prov.modelo, imagen_como_objeto=prov.imagen_como_objeto)
+    payload = construir(prov)
     headers = {"Authorization": f"Bearer {prov.api_key}"}
     ultimo_error: Exception | None = None
     salida_invalida = False
@@ -183,7 +197,7 @@ def _llamar(prov: Proveedor, fotogramas: list[Fotograma], cliente: httpx.Client,
             raise ErrorConfiguracion(f"{prov.nombre} HTTP {r.status_code}: {_extracto(r)}")
         # Desde aquí el HTTP fue exitoso: solo un JSON fuera de contrato cuenta como salida inválida.
         try:
-            return _parsear(r.json(), len(fotogramas))
+            return parsear(r.json())
         except (ValidationError, KeyError, IndexError, ValueError) as e:
             ultimo_error, salida_invalida = e, True
     if salida_invalida:
@@ -198,18 +212,36 @@ def analizar_fotogramas(
     proveedores: list[Proveedor] | None = None,
     intentos: int = 2,
 ) -> AnalisisVision:
-    """Devuelve el AnalisisVision del primer proveedor que responda bien.
+    """Devuelve el AnalisisVision del primer proveedor que responda bien (ver en_cascada)."""
+    if not fotogramas:
+        raise ErrorVision("No hay fotogramas para analizar")
+    return en_cascada(
+        lambda prov: construir_payload(fotogramas, prov.modelo, imagen_como_objeto=prov.imagen_como_objeto),
+        lambda respuesta: _parsear(respuesta, len(fotogramas)),
+        http=http,
+        proveedores=proveedores,
+        intentos=intentos,
+    )
+
+
+def en_cascada(
+    construir: Callable[[Proveedor], dict[str, Any]],
+    parsear: Callable[[dict[str, Any]], T],
+    *,
+    http: httpx.Client | None = None,
+    proveedores: list[Proveedor] | None = None,
+    intentos: int = 2,
+) -> T:
+    """Prueba los proveedores en orden y devuelve la primera respuesta que cumpla el contrato.
 
     Solo el último proveedor reintenta: si hay un respaldo, ante cualquier falla se pasa al
     siguiente de inmediato (así un Mistral colgado cuesta como máximo TIMEOUT_S, no el doble).
 
     Si todos fallan, la excepción final decide qué pasa con el ticket:
-    - ErrorVision solo si TODOS devolvieron salidas inválidas (el video es el problema → 'descartado').
-    - ErrorServicioIA si alguno estaba caído o limitado (reintentable → queda 'recibido').
-    - ErrorConfiguracion en el resto (keys, saldo, modelos → queda 'recibido').
+    - ErrorVision solo si TODOS devolvieron salidas inválidas (la imagen es el problema).
+    - ErrorServicioIA si alguno estaba caído o limitado (reintentable).
+    - ErrorConfiguracion en el resto (keys, saldo, modelos).
     """
-    if not fotogramas:
-        raise ErrorVision("No hay fotogramas para analizar")
     proveedores = proveedores if proveedores is not None else proveedores_configurados()
     cliente = http or httpx.Client(timeout=TIMEOUT_S)
     errores: list[Exception] = []
@@ -217,7 +249,7 @@ def analizar_fotogramas(
         for i, prov in enumerate(proveedores):
             es_ultimo = i == len(proveedores) - 1
             try:
-                analisis = _llamar(prov, fotogramas, cliente, intentos if es_ultimo else 1)
+                resultado = _llamar(prov, construir, parsear, cliente, intentos if es_ultimo else 1)
             except (ErrorConfiguracion, ErrorServicioIA, ErrorVision) as e:
                 siguiente = "" if es_ultimo else "; probando el siguiente proveedor"
                 log.warning("Visión: %s falló (%s)%s", prov.nombre, e, siguiente)
@@ -225,7 +257,7 @@ def analizar_fotogramas(
                 continue
             if errores:
                 log.info("Visión resuelta con el respaldo %s (%s)", prov.nombre, prov.modelo)
-            return analisis
+            return resultado
     finally:
         if http is None:
             cliente.close()

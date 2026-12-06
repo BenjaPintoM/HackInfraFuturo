@@ -24,6 +24,7 @@ EJEMPLOS = RAIZ / "ejemplos"
 # ejemplo -> ($def del schema, modelo Pydantic)
 CASOS = {
     "analisis_vision_mistral.json": ("AnalisisVision", c.AnalisisVision),
+    "verificacion_despeje.json": ("VerificacionDespeje", c.VerificacionDespeje),
     "ticket_critico.json": ("Ticket", c.Ticket),
     "ticket_bajo.json": ("Ticket", c.Ticket),
     "ticket_recibido.json": ("Ticket", c.Ticket),
@@ -74,6 +75,7 @@ def test_enums_coinciden(nombre_def, alias):
     "nombre_def, modelo",
     [
         ("AnalisisVision", c.AnalisisVision),
+        ("VerificacionDespeje", c.VerificacionDespeje),
         ("Clima", c.Clima),
         ("RiesgoDetalle", c.RiesgoDetalle),
         ("Ticket", c.Ticket),

@@ -41,6 +41,14 @@ class AnalisisVision(_Estricto):
     fotograma_principal: Annotated[int, Field(ge=0, le=2)]
 
 
+class VerificacionDespeje(_Estricto):
+    """Comparación antes/después de la poda (#14). Cierra el ticket si despejado y confiable."""
+
+    despejado: bool
+    confianza: Annotated[float, Field(ge=0, le=1)]
+    descripcion: Annotated[str, Field(min_length=1, max_length=200)]
+
+
 class Clima(_Estricto):
     """Resumen de Open-Meteo (72 h). Va a tickets.clima."""
 

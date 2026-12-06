@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.contrato import Ticket, TicketPublico, TransicionInvalida, validar_transicion
+from app.services.cierre import verificar_y_cerrar
 from app.services.elevenlabs import VoiceDispatcher, get_voice_dispatcher
 from app.services.supabase_client import (
     ConcurrentStateError,
@@ -184,10 +185,12 @@ def aceptar_orden(
 @router.post("/{ticket_id}/foto-despues", response_model=Ticket)
 def subir_foto_despues(
     ticket_id: int,
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     repo: TicketRepository = Depends(get_ticket_repo),
+    whatsapp: WhatsAppNotifier = Depends(get_whatsapp_notifier),
 ) -> Ticket:
-    """Sube la foto del después a Supabase Storage y la asocia al ticket despachado."""
+    """Sube la foto del después a Supabase Storage y programa su verificación de despeje."""
     # TODO(#18): validar JWT de Supabase Auth y rol operario_poda / jefe_cuadrilla.
     ticket = _get_ticket_or_404(repo, ticket_id)
     if ticket.estado != "despachado":
@@ -221,7 +224,7 @@ def subir_foto_despues(
     content_type, ext = detected
     try:
         foto_url = repo.upload_foto_despues(ticket_id, content, content_type, ext)
-        return repo.update_ticket(
+        updated = repo.update_ticket(
             ticket_id,
             {"foto_despues_url": foto_url},
             expected_estado="despachado",
@@ -230,3 +233,6 @@ def subir_foto_despues(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except SupabaseAPIError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+
+    background_tasks.add_task(verificar_y_cerrar, ticket_id, repo=repo, whatsapp=whatsapp)
+    return updated
