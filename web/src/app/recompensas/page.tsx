@@ -10,6 +10,7 @@ import {
   PUNTOS,
   formatearPuntos,
 } from "@/lib/gamificacion";
+import { enlaceWhatsApp } from "@/lib/whatsapp";
 
 export const metadata = {
   title: "Cómo se suman puntos · GuardaRed",
@@ -24,17 +25,8 @@ const FILAS_PUNTOS: ReadonlyArray<{ etiqueta: string; puntos: number; destacada?
   { etiqueta: "Descartado, spam o reenvío", puntos: PUNTOS.descartado },
 ];
 
-function enlaceWhatsApp(): string | null {
-  const numero = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "").replace(/\D/g, "");
-  if (!numero) return null;
-  const texto = process.env.NEXT_PUBLIC_WHATSAPP_TEXTO ?? "";
-  return texto
-    ? `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`
-    : `https://wa.me/${numero}`;
-}
-
 export default function RecompensasPage() {
-  const whatsapp = enlaceWhatsApp();
+  const whatsapp = enlaceWhatsApp(process.env.NEXT_PUBLIC_WHATSAPP_TEXTO);
 
   return (
     <main className="mx-auto w-full max-w-xl space-y-4 px-5 py-6">

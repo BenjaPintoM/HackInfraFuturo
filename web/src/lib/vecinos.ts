@@ -20,7 +20,7 @@ export type AporteHistorial = {
 
 export type PerfilVecinoVista = {
   alias: string;
-  comuna: string;
+  comuna: string | null;
   puntos: number;
   insignias: InsigniaPerfil[];
   historial: AporteHistorial[];

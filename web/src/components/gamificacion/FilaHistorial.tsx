@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatearPuntos } from "@/lib/gamificacion";
 
 type Props = {
   ticketId: number;
@@ -17,7 +18,7 @@ export default function FilaHistorial({ ticketId, descripcion, puntos }: Props) 
         <span className="block text-xs text-slate-600">{descripcion}</span>
       </span>
       <span className="whitespace-nowrap text-sm font-bold text-green-800">
-        + {puntos} <span className="text-xs font-normal text-slate-500">pts</span>
+        {formatearPuntos(puntos, true)}
       </span>
     </Link>
   );

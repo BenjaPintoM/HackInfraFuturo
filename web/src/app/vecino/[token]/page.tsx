@@ -73,7 +73,7 @@ export default async function PerfilVecinoPage({
     <main className="mx-auto w-full max-w-xl space-y-4 px-5 py-6">
       <header>
         <p className="text-xs font-bold uppercase tracking-wide text-brand">
-          Mi aporte / {perfil.comuna}
+          Mi aporte{perfil.comuna ? ` / ${perfil.comuna}` : ""}
         </p>
         <h1 className="mt-1 text-3xl font-extrabold text-ink">Mi perfil vecinal</h1>
       </header>
