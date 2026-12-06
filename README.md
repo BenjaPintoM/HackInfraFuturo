@@ -132,6 +132,8 @@ scripts/    accesos demo, túnel, despliegue
 - [Preparación y guion de la demo](demo/README.md)
 - [Despliegue en producción](docs/deploy.md)
 - [Plan original de la hackathon](docs/plan-hackathon.md)
+- [Tablero en Miro](https://miro.com/app/board/uXjVEGZeUwE=/?share_link_id=477285117575)
+- [Prototipo en Figma](https://www.figma.com/design/7KGUs2AwBuim7eRgHYOWQU/Untitled?node-id=2-3&t=T4RH4TePtHLmEeMD-1)
 - Auditorías: [UX](docs/auditoria/ux-54/informe.md) · [diseño](docs/auditoria/diseno-60/informe.md) · [panel de `dev`](docs/auditoria/panel-dev/informe.md)
 
 ## Equipo
