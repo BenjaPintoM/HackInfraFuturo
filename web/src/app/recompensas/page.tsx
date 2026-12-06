@@ -13,7 +13,7 @@ import {
 import { enlaceWhatsApp } from "@/lib/whatsapp";
 
 export const metadata = {
-  title: "Cómo se suman puntos · GuardaRed",
+  title: "Cómo se suman puntos",
 };
 
 const FILAS_PUNTOS: ReadonlyArray<{ etiqueta: string; puntos: number; destacada?: boolean }> = [

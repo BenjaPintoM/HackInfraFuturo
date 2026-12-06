@@ -63,7 +63,23 @@ Se verificó con `tsc --noEmit` y `eslint` sin errores, y en el navegador con da
 Falta probar:
 - Que el `title` de los marcadores cambie al escalar. Los datos de ejemplo no tienen tickets que escalen; hay que comprobarlo con datos reales.
 - La vista a 390 px. La ventana de Chrome no se pudo achicar.
-- `next build`. No se ejecutó para no pisar el `.next` que usa el servidor de producción del puerto 3000.
+
+`next build` pasa. Se compiló una copia en una carpeta temporal para no pisar el `.next` del servidor de producción del puerto 3000.
+
+## Resto de las vistas (2026-12-06)
+
+Se recorrieron con datos reales en un entorno paralelo: frontend en el puerto 3001 y API en el 8001 con `CORS_ORIGINS` para ese origen. En `/cuadrilla` se entró con la cuenta demo del jefe, usando un código de respaldo de `scripts/magic_link.sh`. Ninguna de estas vistas está sobrecargada; los cambios son puntuales.
+
+| Vista | Hallazgo | Gravedad | Corrección |
+|---|---|---|---|
+| `/ticket/[id]` | "Consultar otro ticket" está entre el mapa y la evidencia y corta la lectura del propio reporte. | 2 | Se movió al final, antes de la nota de privacidad. |
+| `/ticket/[id]` | La foto dice "Después · IA 95%": al vecino le sobra la confianza del modelo. | 1 | Dice "Después · verificado". El panel municipal sigue viendo el porcentaje (`mostrarConfianza`). |
+| `/cuadrilla` | Abre una orden ya resuelta (#6) aunque hay una por aceptar (#2): `lista[0]` venía por fecha de creación. | 3 | Abre la primera según `ordenarOrdenes`: en terreno, luego por aceptar, luego cerradas. |
+| `/cuadrilla` | El aviso le habla al jefe en tercera persona ("el jefe de cuadrilla puede aceptar…"). | 1 | "Falta que aceptes esta orden · Si no alcanzaste a aceptarla en la llamada, acéptala aquí." |
+| `/vecino/[token]`, `/recompensas` | El título de la pestaña repite la marca ("… · GuardaRed · GuardaRed") porque la plantilla del layout ya la agrega. | 1 | Los títulos ya no repiten la marca. |
+| `/` | Hay dos enlaces a recompensas ("Cómo ganar puntos →" y "Cómo sumar" en el ranking). | 0 | Se dejan: están en contextos distintos. |
+
+No se probó "Aceptar orden" para no cambiar el estado de un ticket real.
 
 ## Cómo volver a medir
 Textos de menos de 11 px, en la consola de `/dashboard`:

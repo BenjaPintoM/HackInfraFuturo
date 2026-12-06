@@ -17,6 +17,8 @@ interface ComparadorAntesDespuesProps {
   confianzaVerificacion?: number | null;
   /** Altura Tailwind del contenedor principal. */
   alturaClase?: string;
+  /** Muestra la confianza de la verificación (panel municipal, no al vecino). */
+  mostrarConfianza?: boolean;
 }
 
 export function ComparadorAntesDespues({
@@ -26,6 +28,7 @@ export function ComparadorAntesDespues({
   estadoVerificacion,
   confianzaVerificacion,
   alturaClase = "h-56 sm:h-64",
+  mostrarConfianza = false,
 }: ComparadorAntesDespuesProps) {
   const [posicion, setPosicion] = useState(50);
   const [modo, setModo] = useState<"deslizador" | "lado">("deslizador");
@@ -79,9 +82,9 @@ export function ComparadorAntesDespues({
 
   const etiquetaDespues =
     estadoVerificacion === "verificada"
-      ? confianzaVerificacion != null
-        ? `Después · IA ${Math.round(confianzaVerificacion * 100)}%`
-        : "Después · Verificado IA"
+      ? mostrarConfianza && confianzaVerificacion != null
+        ? `Después · verificado ${Math.round(confianzaVerificacion * 100)}%`
+        : "Después · verificado"
       : estadoVerificacion === "rechazada"
         ? "Después · Revisar"
         : "Después · En revisión";

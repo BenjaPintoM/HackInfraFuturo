@@ -1334,6 +1334,7 @@ export default function DashboardComunalPage() {
                           ticketDestacado.verificacion?.confianza ?? null
                         }
                         alturaClase="h-52 sm:h-60"
+                        mostrarConfianza
                       />
                     ) : (
                       (ticketDestacado.foto_antes_url ||

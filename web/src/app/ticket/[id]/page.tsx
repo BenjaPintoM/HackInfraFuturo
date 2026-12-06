@@ -322,37 +322,6 @@ function SeguimientoTicket({ rawId }: { rawId: string }) {
             />
           </div>
 
-          <div className="px-6 pb-6">
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const limpio = otroTicketId.trim().replace(/^#/, "");
-              if (/^\d+$/.test(limpio)) {
-                setOtroTicketId("");
-                router.push(`/ticket/${limpio}`);
-              }
-            }}
-            className="mt-4 flex flex-wrap items-center gap-2"
-          >
-            <label htmlFor="buscar-otro-ticket" className="text-sm font-medium text-slate-700">
-              Consultar otro ticket:
-            </label>
-            <input
-              id="buscar-otro-ticket"
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              value={otroTicketId}
-              onChange={(e) => setOtroTicketId(e.target.value)}
-              placeholder="Ej. 4092"
-              className="min-h-11 w-28 rounded-xl border border-line-strong px-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-brand"
-            />
-            <Button type="submit" variant="secondary">
-              Ir a ticket
-            </Button>
-          </form>
-          </div>
         </section>
 
         {(ticket.foto_antes_url || ticket.foto_despues_url) && (
@@ -593,6 +562,35 @@ function SeguimientoTicket({ rawId }: { rawId: string }) {
             </div>
           </section>
         )}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const limpio = otroTicketId.trim().replace(/^#/, "");
+              if (/^\d+$/.test(limpio)) {
+                setOtroTicketId("");
+                router.push(`/ticket/${limpio}`);
+              }
+            }}
+            className="flex flex-wrap items-center justify-center gap-2"
+          >
+            <label htmlFor="buscar-otro-ticket" className="text-sm font-medium text-slate-700">
+              Consultar otro ticket:
+            </label>
+            <input
+              id="buscar-otro-ticket"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              value={otroTicketId}
+              onChange={(e) => setOtroTicketId(e.target.value)}
+              placeholder="Ej. 4092"
+              className="min-h-11 w-28 rounded-xl border border-line-strong px-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-brand"
+            />
+            <Button type="submit" variant="secondary">
+              Ir a ticket
+            </Button>
+          </form>
 
         <p className="text-center text-xs text-slate-600">
           Privacidad protegida: esta página nunca muestra tu número de teléfono
