@@ -8,6 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Up
 from pydantic import BaseModel, Field
 
 from app.contrato import Ticket, TicketPublico, TransicionInvalida, validar_transicion
+from app.ia import prefiltro
 from app.services.cierre import verificar_y_cerrar
 from app.services.elevenlabs import (
     ElevenLabsAPIError,
@@ -327,6 +328,14 @@ def subir_foto_despues(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Archivo inválido. Sube una imagen real en formato JPG, PNG o WebP.",
         )
+
+    # Filtro previo (app.ia.prefiltro): una foto inservible o inadecuada no se guarda ni se verifica.
+    problema = prefiltro.revisar_calidad(content, "foto")
+    if problema is not None:
+        raise HTTPException(status_code=422, detail=problema.mensaje)
+    revision = prefiltro.revisar_contenido([content], "foto")
+    if revision is not None and not revision.apta:
+        raise HTTPException(status_code=422, detail=revision.mensaje("foto"))
 
     content_type, ext = detected
     try:
