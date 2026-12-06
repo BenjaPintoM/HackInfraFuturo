@@ -1,15 +1,14 @@
-import type { InsigniaCodigo } from "@/lib/gamificacion";
+import type { FilaRanking, InsigniaCodigo } from "@/contracts/typescript/contrato";
 
 /**
- * Forma que usa la vista del perfil. Cuando exista PerfilVecino en contracts/
- * (issue #61, backend), reemplazar estos tipos por los del contrato.
+ * Forma que usa la vista del perfil (alineada con PerfilVecino en contracts/).
  * El teléfono nunca forma parte del perfil.
  */
 export type InsigniaPerfil = {
   codigo: InsigniaCodigo;
   desbloqueada: boolean;
   /** Texto de progreso o dato extra, ej. "0 de 3 podas" o "Ráfaga de 60 km/h". */
-  detalle?: string;
+  detalle?: string | null;
 };
 
 export type AporteHistorial = {
@@ -116,12 +115,7 @@ export async function obtenerPerfil(token: string): Promise<ResultadoPerfil> {
   }
 }
 
-export type FilaRankingApi = {
-  posicion: number;
-  alias: string;
-  nivel: string;
-  puntos: number;
-};
+export type FilaRankingApi = FilaRanking;
 
 /**
  * GET /api/vecinos/ranking?comuna_id= → top por alias (sin teléfonos).

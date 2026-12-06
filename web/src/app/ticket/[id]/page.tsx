@@ -200,9 +200,7 @@ function SeguimientoTicketContenido() {
     ticket.estado as (typeof PASOS_SEGUIMIENTO)[number]
   );
   const badgeRiesgo = ticket.riesgo ? ETIQUETA_RIESGO[ticket.riesgo] : null;
-  // TODO(#61): quitar la extensión cuando TicketPublico incluya puntos_otorgados.
-  const puntosGanados =
-    (ticket as TicketPublico & { puntos_otorgados?: number | null }).puntos_otorgados ?? 0;
+  const puntosGanados = ticket.puntos_otorgados ?? 0;
   const whatsappHref = construirUrlWhatsapp();
 
   return (

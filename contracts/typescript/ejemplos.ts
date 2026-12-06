@@ -14,6 +14,7 @@
  */
 
 import analisisVisionMistralJson from "../ejemplos/analisis_vision_mistral.json";
+import perfilVecinoJson from "../ejemplos/perfil_vecino.json";
 import ticketBajoJson from "../ejemplos/ticket_bajo.json";
 import ticketCriticoJson from "../ejemplos/ticket_critico.json";
 import ticketDescartadoJson from "../ejemplos/ticket_descartado.json";
@@ -25,12 +26,17 @@ import {
   ESTADOS_TICKET,
   FOLLAJES,
   INDICES_FOTOGRAMA,
+  INSIGNIAS_CODIGOS,
   JURISDICCIONES,
   NIVELES_RIESGO,
+  TIPOS_EVENTO_PUNTOS,
   TIPOS_LINEA,
   type AnalisisVision,
   type Clima,
+  type EventoPuntos,
   type IndiceFotograma,
+  type Insignia,
+  type PerfilVecino,
   type RiesgoDetalle,
   type Ticket,
   type TicketPublico,
@@ -272,6 +278,75 @@ function validarTicketPublico(
     oficio_url: raw.oficio_url,
     created_at: raw.created_at,
     updated_at: raw.updated_at,
+    puntos_otorgados:
+      raw.puntos_otorgados === null
+        ? null
+        : exigirNumeroEnRango(
+            raw.puntos_otorgados,
+            0,
+            Number.MAX_SAFE_INTEGER,
+            "puntos_otorgados",
+            true,
+          ),
+  };
+}
+
+function validarInsignia(raw: JsonEnsanchado<Insignia>): Insignia {
+  return {
+    codigo: exigirEnum(raw.codigo, INSIGNIAS_CODIGOS, "insignia.codigo"),
+    desbloqueada: raw.desbloqueada,
+    detalle: raw.detalle,
+  };
+}
+
+function validarEventoPuntos(
+  raw: JsonEnsanchado<EventoPuntos>,
+): EventoPuntos {
+  return {
+    ticket_id: exigirNumeroEnRango(
+      raw.ticket_id,
+      1,
+      Number.MAX_SAFE_INTEGER,
+      "evento_puntos.ticket_id",
+      true,
+    ),
+    tipo: exigirEnum(raw.tipo, TIPOS_EVENTO_PUNTOS, "evento_puntos.tipo"),
+    descripcion: raw.descripcion,
+    puntos: exigirNumeroEnRango(
+      raw.puntos,
+      0,
+      Number.MAX_SAFE_INTEGER,
+      "evento_puntos.puntos",
+      true,
+    ),
+    created_at: raw.created_at,
+  };
+}
+
+function validarPerfilVecino(
+  raw: JsonEnsanchado<PerfilVecino>,
+): PerfilVecino {
+  return {
+    alias: raw.alias,
+    comuna: raw.comuna,
+    puntos: exigirNumeroEnRango(
+      raw.puntos,
+      0,
+      Number.MAX_SAFE_INTEGER,
+      "perfil_vecino.puntos",
+      true,
+    ),
+    nivel: raw.nivel,
+    siguiente_nivel: raw.siguiente_nivel,
+    puntos_para_siguiente: exigirNumeroEnRango(
+      raw.puntos_para_siguiente,
+      0,
+      Number.MAX_SAFE_INTEGER,
+      "perfil_vecino.puntos_para_siguiente",
+      true,
+    ),
+    insignias: raw.insignias.map(validarInsignia),
+    historial: raw.historial.map(validarEventoPuntos),
   };
 }
 
@@ -316,6 +391,13 @@ export const ticketPublico: TicketPublico = validarTicketPublico(
   ticketPublicoJson satisfies FormaJsonExacta<
     typeof ticketPublicoJson,
     TicketPublico
+  >,
+);
+
+export const perfilVecino: PerfilVecino = validarPerfilVecino(
+  perfilVecinoJson satisfies FormaJsonExacta<
+    typeof perfilVecinoJson,
+    PerfilVecino
   >,
 );
 

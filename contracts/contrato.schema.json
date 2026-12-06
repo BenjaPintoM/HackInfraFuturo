@@ -60,6 +60,27 @@
         "electrica"
       ]
     },
+    "InsigniaCodigo": {
+      "description": "Códigos de insignia del sistema de gamificación ciudadana (#61).",
+      "type": "string",
+      "enum": [
+        "primer_reporte",
+        "primer_reporte_critico",
+        "previsor",
+        "podas_logradas"
+      ]
+    },
+    "TipoEventoPuntos": {
+      "description": "Tipo de evento registrado en el ledger eventos_puntos (#61).",
+      "type": "string",
+      "enum": [
+        "reporte_aceptado",
+        "bono_riesgo_medio",
+        "bono_riesgo_critico",
+        "co_reporte",
+        "poda_verificada"
+      ]
+    },
     "AnalisisVision": {
       "description": "Salida del modelo de visión (Mistral) para los 3 fotogramas más nítidos. Se guarda tal cual en tickets.analisis. Este mismo esquema se pasa a Mistral como response_format (json_schema).",
       "type": "object",
@@ -375,7 +396,8 @@
         "foto_despues_url",
         "oficio_url",
         "created_at",
-        "updated_at"
+        "updated_at",
+        "puntos_otorgados"
       ],
       "properties": {
         "id": {
@@ -436,6 +458,163 @@
         "updated_at": {
           "type": "string",
           "format": "date-time"
+        },
+        "puntos_otorgados": {
+          "description": "Total de puntos otorgados al vecino por este reporte (null si aún no suma puntos).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "Insignia": {
+      "description": "Estado de una insignia en el perfil vecinal (#61).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "codigo",
+        "desbloqueada",
+        "detalle"
+      ],
+      "properties": {
+        "codigo": {
+          "$ref": "#/$defs/InsigniaCodigo"
+        },
+        "desbloqueada": {
+          "type": "boolean"
+        },
+        "detalle": {
+          "description": "Texto de progreso o contexto (ej. 'Ráfaga de 60 km/h' o '2 de 3 podas').",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "EventoPuntos": {
+      "description": "Registro del ledger de puntos mostrado en el historial del perfil vecinal (#61).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ticket_id",
+        "tipo",
+        "descripcion",
+        "puntos",
+        "created_at"
+      ],
+      "properties": {
+        "ticket_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "tipo": {
+          "$ref": "#/$defs/TipoEventoPuntos"
+        },
+        "descripcion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "puntos": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "FilaRanking": {
+      "description": "Fila pública de GET /api/vecinos/ranking (solo alias, sin teléfono, #61).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "posicion",
+        "alias",
+        "nivel",
+        "puntos"
+      ],
+      "properties": {
+        "posicion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "alias": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "nivel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "puntos": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "PerfilVecino": {
+      "description": "Respuesta de GET /api/vecinos/perfil/{token}. Nunca expone el número de teléfono (#61).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "alias",
+        "comuna",
+        "puntos",
+        "nivel",
+        "siguiente_nivel",
+        "puntos_para_siguiente",
+        "insignias",
+        "historial"
+      ],
+      "properties": {
+        "alias": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "comuna": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "puntos": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nivel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "siguiente_nivel": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "puntos_para_siguiente": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "insignias": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Insignia"
+          }
+        },
+        "historial": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EventoPuntos"
+          }
         }
       }
     }

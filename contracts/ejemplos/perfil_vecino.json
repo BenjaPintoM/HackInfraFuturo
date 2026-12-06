@@ -1,0 +1,46 @@
+{
+  "alias": "Vecino 7K2P",
+  "comuna": "San Joaquín",
+  "puntos": 50,
+  "nivel": "Vigía del barrio",
+  "siguiente_nivel": "Guardián de la red",
+  "puntos_para_siguiente": 100,
+  "insignias": [
+    {
+      "codigo": "primer_reporte",
+      "desbloqueada": true,
+      "detalle": null
+    },
+    {
+      "codigo": "primer_reporte_critico",
+      "desbloqueada": true,
+      "detalle": null
+    },
+    {
+      "codigo": "previsor",
+      "desbloqueada": true,
+      "detalle": "Ráfaga de 60 km/h"
+    },
+    {
+      "codigo": "podas_logradas",
+      "desbloqueada": false,
+      "detalle": "0 de 3 podas"
+    }
+  ],
+  "historial": [
+    {
+      "ticket_id": 42,
+      "tipo": "reporte_aceptado",
+      "descripcion": "Aceptado por IA",
+      "puntos": 10,
+      "created_at": "2026-12-06T10:14:07-03:00"
+    },
+    {
+      "ticket_id": 42,
+      "tipo": "bono_riesgo_critico",
+      "descripcion": "Bono de riesgo crítico",
+      "puntos": 15,
+      "created_at": "2026-12-06T10:14:07-03:00"
+    }
+  ]
+}

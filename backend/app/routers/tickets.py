@@ -15,6 +15,10 @@ from app.services.elevenlabs import (
     VoiceDispatcher,
     get_voice_dispatcher,
 )
+from app.services.gamificacion import (
+    GamificacionService,
+    get_gamificacion_service_opcional,
+)
 from app.services.ingesta_whatsapp import analizar_ticket, obtener_media_id_ticket
 from app.services.oficio import ErrorOficio, OficioNoEmitible, emitir_oficio
 from app.services.reportes import ReportesRepo, get_reportes_repo
@@ -81,10 +85,18 @@ def get_analizador_ticket() -> Callable[..., None]:
 def obtener_ticket_publico(
     ticket_id: int,
     repo: TicketRepository = Depends(get_ticket_repo),
+    gamificacion: GamificacionService | None = Depends(get_gamificacion_service_opcional),
 ) -> TicketPublico:
     """Devuelve la vista pública del ticket (sin teléfono ni análisis interno)."""
     ticket = _get_ticket_or_404(repo, ticket_id)
-    return ticket.a_publico()
+    puntos_otorgados: int | None = None
+    if gamificacion is not None:
+        try:
+            puntos = gamificacion.puntos_ticket(ticket.id)
+            puntos_otorgados = puntos if puntos > 0 else None
+        except Exception:
+            puntos_otorgados = None
+    return ticket.a_publico(puntos_otorgados=puntos_otorgados)
 
 
 @router.post("/{ticket_id}/aprobar", response_model=Ticket)

@@ -24,6 +24,7 @@ from typing import Any
 from app.config import settings
 from app.contrato import Ticket
 from app.services import geocodificacion
+from app.services.gamificacion import GamificacionService
 from app.services.geocodificacion import Lugar
 from app.services.reportes import Pendiente, ReportesRepo, get_reportes_repo
 from app.services.whatsapp import MediaDemasiadoGrandeError, mask_phone
@@ -59,6 +60,13 @@ MSG_VIDEO_MUY_GRANDE = (
     "Recibimos tu reporte (Ticket #{id}), pero el video supera el tamaño máximo permitido (16 MB). "
     "Por favor envía un video más corto."
 )
+MSG_ALIAS_AYUDA = 'Escribe *ALIAS* seguido de tu nombre para el ranking, por ejemplo: ALIAS Vecina Sol'
+MSG_GAMIFICACION_NO_DISPONIBLE = (
+    "El resumen de puntos no está disponible en este momento. Intenta nuevamente en unos minutos."
+)
+
+_RE_CMD_PUNTOS = re.compile(r"^puntos[!?.¡¿\s]*$", re.IGNORECASE)
+_RE_CMD_ALIAS = re.compile(r"^alias(?:\s+(.*))?$", re.IGNORECASE | re.DOTALL)
 
 
 def clave_video_ticket(ticket_id: int) -> str:
@@ -124,6 +132,7 @@ class Ingesta:
         geo_buscar: Callable[[str], Lugar | None] = geocodificacion.buscar_direccion,
         analizar: Callable[[Ticket, str], None] | None = None,
         comuna_id: int | None = None,
+        gamificacion: GamificacionService | None = None,
     ) -> None:
         self.repo = repo
         self.responder = responder
@@ -131,13 +140,56 @@ class Ingesta:
         self.geo_buscar = geo_buscar
         self.analizar = analizar or analizar_ticket
         self.comuna_id = comuna_id if comuna_id is not None else settings.comuna_id_por_defecto
+        self.gamificacion = gamificacion
 
     # --- entrada ---
+
+    def _manejar_comando_gamificacion(self, m: MensajeEntrante) -> bool:
+        """Procesa comandos PUNTOS y ALIAS <nombre> sin alterar reportes pendientes."""
+        if m.tipo != "text":
+            return False
+        texto = m.texto.strip()
+        if not texto:
+            return False
+
+        if _RE_CMD_PUNTOS.match(texto):
+            if self.gamificacion is None:
+                self.responder(m.telefono, MSG_GAMIFICACION_NO_DISPONIBLE)
+                return True
+            try:
+                self.responder(m.telefono, self.gamificacion.obtener_resumen_whatsapp(m.telefono))
+            except Exception:
+                log.exception("Error respondiendo PUNTOS a %s", mask_phone(m.telefono))
+                self.responder(m.telefono, MSG_GAMIFICACION_NO_DISPONIBLE)
+            return True
+
+        match_alias = _RE_CMD_ALIAS.match(texto)
+        if match_alias:
+            nuevo_alias = (match_alias.group(1) or "").strip()
+            if not nuevo_alias:
+                self.responder(m.telefono, MSG_ALIAS_AYUDA)
+                return True
+            if self.gamificacion is None:
+                self.responder(m.telefono, MSG_GAMIFICACION_NO_DISPONIBLE)
+                return True
+            try:
+                self.responder(
+                    m.telefono,
+                    self.gamificacion.cambiar_alias_whatsapp(m.telefono, nuevo_alias),
+                )
+            except Exception:
+                log.exception("Error respondiendo ALIAS a %s", mask_phone(m.telefono))
+                self.responder(m.telefono, MSG_GAMIFICACION_NO_DISPONIBLE)
+            return True
+
+        return False
 
     def manejar(self, m: MensajeEntrante) -> None:
         """Procesa un mensaje. Nunca lanza: ante un error avisa al vecino y lo registra."""
         try:
             with _candado(m.telefono):
+                if self._manejar_comando_gamificacion(m):
+                    return
                 listo = self._unir(m)
         except Exception:
             log.exception("Error procesando WhatsApp de %s", mask_phone(m.telefono))

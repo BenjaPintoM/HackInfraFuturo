@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.routers.auth import router as auth_router
 from app.routers.tickets import router as tickets_router
+from app.routers.vecinos import router as vecinos_router
 from app.routers.whatsapp import router as whatsapp_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -41,6 +42,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(tickets_router)
+app.include_router(vecinos_router)
 app.include_router(whatsapp_router)
 
 

@@ -19,7 +19,7 @@ type Props = {
   codigo: InsigniaCodigo;
   nombre: string;
   /** Texto bajo el nombre (ej. "0 de 3 podas"). Si falta, se muestra el estado. */
-  detalle?: string;
+  detalle?: string | null;
   desbloqueada: boolean;
 };
 

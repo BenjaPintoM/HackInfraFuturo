@@ -14,9 +14,13 @@ Opcionalmente:
     `public.tickets` cualquier URL ficticia (`example.supabase.co`) por la URL
     real en Supabase Storage.
 
+  - `--with-gamification`: inserta (de forma idempotente) vecinos de ejemplo en
+    `public.vecinos` para poblar el ranking de la homepage en la demo (#61).
+
 Uso:
   python3 supabase/seed/seed_demo_accounts.py
   python3 supabase/seed/seed_demo_accounts.py --with-sample-tickets
+  python3 supabase/seed/seed_demo_accounts.py --with-gamification
   python3 supabase/seed/seed_demo_accounts.py --fix-broken-urls
 
 Requiere SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en .env o variables de entorno.
@@ -324,12 +328,82 @@ def fix_broken_ticket_urls(
     return updated_count
 
 
+DEMO_GAMIFICACION_VECINOS: list[dict[str, object]] = [
+    {
+        "phone": "+56900000001",
+        "alias": "Vecina Sol",
+        "perfil_token": "seed-vecina-sol",
+        "comuna_id": 1,
+        "puntos": 420,
+        "nivel": "GuardaRed de oro",
+    },
+    {
+        "phone": "+56900000002",
+        "alias": "Don Carlos",
+        "perfil_token": "seed-don-carlos",
+        "comuna_id": 1,
+        "puntos": 185,
+        "nivel": "Guardián de la red",
+    },
+    {
+        "phone": "+56900000003",
+        "alias": "Vecino 7K2P",
+        "perfil_token": "seed-vecino-7k2p",
+        "comuna_id": 1,
+        "puntos": 95,
+        "nivel": "Vigía del barrio",
+    },
+    {
+        "phone": "+56900000004",
+        "alias": "Camila M.",
+        "perfil_token": "seed-camila-m",
+        "comuna_id": 1,
+        "puntos": 60,
+        "nivel": "Vigía del barrio",
+    },
+    {
+        "phone": "+56900000005",
+        "alias": "Vecino A1B2",
+        "perfil_token": "seed-vecino-a1b2",
+        "comuna_id": 1,
+        "puntos": 25,
+        "nivel": "Vecino atento",
+    },
+]
+
+
+def seed_gamificacion(base_url: str, service_key: str) -> None:
+    """Inserta vecinos demo de forma idempotente para poblar el ranking (#61)."""
+    print("\nPoblando vecinos demo para ranking de gamificación (#61)...")
+    for vecino in DEMO_GAMIFICACION_VECINOS:
+        status, data = api_request(
+            base_url,
+            service_key,
+            "POST",
+            "/rest/v1/vecinos?on_conflict=phone",
+            payload=vecino,
+            extra_headers={"Prefer": "resolution=merge-duplicates,return=representation"},
+        )
+        if status not in (200, 201):
+            raise RuntimeError(
+                f"Error haciendo upsert en vecinos para {vecino['alias']} ({status}): {data}"
+            )
+        print(
+            f"  [ok] {vecino['alias']}: {vecino['puntos']} pts ({vecino['nivel']})"
+        )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Seed de cuentas demo en Supabase")
     parser.add_argument(
         "--with-sample-tickets",
         action="store_true",
         help="Sube fotos de demo al bucket público e inserta tickets de ejemplo",
+    )
+    parser.add_argument(
+        "--with-gamification",
+        action="store_true",
+        help="Inserta vecinos de ejemplo en public.vecinos para poblar el ranking (#61)",
     )
     parser.add_argument(
         "--fix-broken-urls",
@@ -402,6 +476,9 @@ def main() -> int:
 
     if args.with_sample_tickets:
         seed_sample_tickets(base_url, service_key, bucket=bucket, photo_urls=photo_urls)
+
+    if args.with_gamification:
+        seed_gamificacion(base_url, service_key)
 
     if args.fix_broken_urls:
         fix_broken_ticket_urls(base_url, service_key, bucket=bucket, photo_urls=photo_urls)

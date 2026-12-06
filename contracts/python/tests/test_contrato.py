@@ -30,6 +30,7 @@ CASOS = {
     "ticket_recibido.json": ("Ticket", c.Ticket),
     "ticket_descartado.json": ("Ticket", c.Ticket),
     "ticket_publico.json": ("TicketPublico", c.TicketPublico),
+    "perfil_vecino.json": ("PerfilVecino", c.PerfilVecino),
 }
 
 
@@ -65,6 +66,8 @@ def test_ejemplo_cumple_schema_y_pydantic(archivo):
         ("Follaje", c.Follaje),
         ("NivelRiesgo", c.NivelRiesgo),
         ("Jurisdiccion", c.Jurisdiccion),
+        ("InsigniaCodigo", c.InsigniaCodigo),
+        ("TipoEventoPuntos", c.TipoEventoPuntos),
     ],
 )
 def test_enums_coinciden(nombre_def, alias):
@@ -80,6 +83,10 @@ def test_enums_coinciden(nombre_def, alias):
         ("RiesgoDetalle", c.RiesgoDetalle),
         ("Ticket", c.Ticket),
         ("TicketPublico", c.TicketPublico),
+        ("Insignia", c.Insignia),
+        ("EventoPuntos", c.EventoPuntos),
+        ("FilaRanking", c.FilaRanking),
+        ("PerfilVecino", c.PerfilVecino),
     ],
 )
 def test_campos_coinciden(nombre_def, modelo):
