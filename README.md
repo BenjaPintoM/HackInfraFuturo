@@ -129,6 +129,7 @@ scripts/    accesos demo, túnel, despliegue
 
 - [Guía del pitch y de la demo](docs/presentacion/guia-pitch.md)
 - [Flujos de la solución y del equipo](docs/presentacion/flujos.md)
+- **[Hoja de la demo para el equipo](demo/CHECKLIST.md)**
 - [Preparación y guion de la demo](demo/README.md)
 - [Despliegue en producción](docs/deploy.md)
 - [Plan original de la hackathon](docs/plan-hackathon.md)

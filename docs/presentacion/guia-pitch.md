@@ -56,7 +56,7 @@ Si sobra tiempo o el juez pregunta por la prevención: abre el **simulador de te
 
 ## 5. Demo paso a paso
 
-El detalle operativo (cuentas, URLs, qué hacer si falla, limpieza) está en [`demo/README.md`](../../demo/README.md). Resumen para el día:
+**Para el equipo: la hoja de una página es [`demo/CHECKLIST.md`](../../demo/CHECKLIST.md).** El detalle operativo (cuentas, URLs, qué hacer si falla, limpieza) está en [`demo/README.md`](../../demo/README.md). Resumen para el día:
 
 **Antes del juez (cada vez):**
 
