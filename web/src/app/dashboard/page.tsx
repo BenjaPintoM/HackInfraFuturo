@@ -338,15 +338,27 @@ export default function DashboardComunalPage() {
     ? "Realtime desconectado"
     : "Conectando en tiempo real...";
 
-  const badgeHeaderTexto = errorCarga
-    ? "ERROR DE CONEXIÓN"
-    : modoDemoFallback
-    ? "MODO EJEMPLO · CONTRATOS"
+  const badgeHeader = errorCarga
+    ? {
+        texto: "ERROR DE CONEXIÓN",
+        clase: "border-red-200 bg-red-50 text-riesgo-critico",
+      }
+    : modoDemoFallback || estadoRealtime === "desconectado"
+    ? {
+        texto: modoDemoFallback
+          ? "MODO EJEMPLO · CONTRATOS"
+          : "REALTIME DESCONECTADO",
+        clase: "border-amber-200 bg-amber-50 text-amber-950",
+      }
     : estadoRealtime === "conectado"
-    ? "MONITOREO EN VIVO"
-    : estadoRealtime === "desconectado"
-    ? "REALTIME DESCONECTADO"
-    : "SINCRONIZANDO";
+    ? {
+        texto: "MONITOREO EN VIVO",
+        clase: "border-emerald-200 bg-emerald-50/90 text-emerald-800",
+      }
+    : {
+        texto: "SINCRONIZANDO",
+        clase: "border-amber-200 bg-amber-50 text-amber-950",
+      };
 
   const puedeAprobarDestacado = ticketDestacado
     ? puedeTransicionar(ticketDestacado.estado, "aprobado")
@@ -433,15 +445,15 @@ export default function DashboardComunalPage() {
                 Dashboard comunal
               </h1>
               <p className="text-xs text-slate-500">
-                Dirección de Aseo y Ornato · Central de monitoreo
+                Panel municipal
               </p>
             </div>
 
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-right">
-              <p className="text-[11px] font-bold tracking-wide text-emerald-800 uppercase">
-                {badgeHeaderTexto}
+            <div className={`rounded-xl border px-4 py-2.5 text-right ${badgeHeader.clase}`}>
+              <p className="text-[11px] font-bold tracking-wide uppercase">
+                {badgeHeader.texto}
               </p>
-              <p className="text-[11px] text-emerald-700">
+              <p className="text-[11px] opacity-85">
                 Aprobación humana antes del despacho
               </p>
             </div>
@@ -769,9 +781,12 @@ export default function DashboardComunalPage() {
                               className={`flex items-start gap-2.5 rounded-xl border p-3 ${
                                 completado
                                   ? "border-slate-200 bg-slate-50/70"
-                                  : "border-slate-100 bg-white opacity-60"
+                                  : "border-slate-200/70 bg-white"
                               }`}
                             >
+                              <span className="sr-only">
+                                {completado ? "completado" : "pendiente"}
+                              </span>
                               {completado ? (
                                 <CheckCircle2
                                   className={`mt-0.5 h-4 w-4 shrink-0 ${
@@ -781,11 +796,15 @@ export default function DashboardComunalPage() {
                                   }`}
                                 />
                               ) : (
-                                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
                               )}
                               <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center justify-between gap-1">
-                                  <p className="text-xs font-semibold text-slate-800">
+                                  <p
+                                    className={`text-xs font-semibold ${
+                                      completado ? "text-slate-800" : "text-slate-600"
+                                    }`}
+                                  >
                                     {ETIQUETA_ESTADO[paso]}
                                   </p>
                                   {marcaTiempo && (
@@ -795,7 +814,9 @@ export default function DashboardComunalPage() {
                                   )}
                                 </div>
                                 <p className="mt-0.5 text-[11px] text-slate-500">
-                                  {describirPasoFlujo(paso, ticketDestacado)}
+                                  {completado
+                                    ? describirPasoFlujo(paso, ticketDestacado)
+                                    : "Pendiente"}
                                 </p>
                               </div>
                             </li>
