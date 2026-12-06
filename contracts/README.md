@@ -62,7 +62,7 @@ Resumen de Open-Meteo para las próximas 72 h: `rafaga_max_kmh`, `hora_rafaga_ma
 stateDiagram-v2
     [*] --> recibido: video + ubicación unidos
     recibido --> analizado: IA + clima + riesgo OK
-    recibido --> descartado: escena_valida = false o falla la IA
+    recibido --> descartado: escena_valida = false o respuesta inválida
     analizado --> aprobado: admin_municipal aprueba
     aprobado --> despachado: jefe_cuadrilla acepta en la llamada
     despachado --> cerrado: IA valida la foto del después
@@ -74,7 +74,7 @@ stateDiagram-v2
 |---|---|---|
 | — → `recibido` | sistema | Webhook de WhatsApp: se completan video y ubicación en `reportes_pendientes` (#6) |
 | `recibido` → `analizado` | sistema | Pipeline: fotogramas → Mistral → Open-Meteo → riesgo (#9, #10) |
-| `recibido` → `descartado` | sistema | `escena_valida = false`, o la IA falla después de 1 reintento. Se avisa al vecino por WhatsApp. |
+| `recibido` → `descartado` | sistema | `escena_valida = false`, video ilegible, o Mistral devuelve una salida inválida después de 1 reintento. Se avisa al vecino por WhatsApp. Si la falla es nuestra (sin saldo, servicio caído), el ticket se queda en `recibido` para reintentar. |
 | `analizado` → `aprobado` | `admin_municipal` | Botón "Aprobar despacho" (`POST /api/tickets/{id}/aprobar`) (#7, #20) |
 | `aprobado` → `despachado` | `jefe_cuadrilla` | Acepta en la llamada de voz (tool `aceptar_orden`) y se fija `empresa_id` (#11, #16) |
 | `despachado` → `cerrado` | sistema | `operario_poda` sube la foto del después y Mistral confirma el despeje (#14). Si la rechaza, el ticket sigue en `despachado`. |

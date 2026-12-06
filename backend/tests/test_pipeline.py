@@ -7,7 +7,7 @@ from app.contrato import AnalisisVision, Clima, Ticket
 from app.ia import pipeline
 from app.ia.clima import ErrorClima
 from app.ia.frames import Fotograma
-from app.ia.vision import ErrorVision
+from app.ia.vision import ErrorConfiguracion, ErrorServicioIA, ErrorVision
 
 EJEMPLOS = Path(__file__).resolve().parents[2] / "contracts" / "ejemplos"
 CRITICO = json.loads((EJEMPLOS / "ticket_critico.json").read_text())
@@ -116,3 +116,16 @@ def test_falla_de_clima_deja_el_ticket_en_recibido(monkeypatch):
     with pytest.raises(ErrorClima):
         pipeline.procesar_ticket(sb, 1, "x.mp4", 0, 0)
     assert sb.updates == [] and sb.subidas == []
+
+
+@pytest.mark.parametrize("error", [ErrorConfiguracion("Mistral HTTP 402: sin saldo"), ErrorServicioIA("Mistral HTTP 503")])
+def test_fallas_nuestras_no_descartan_el_ticket(monkeypatch, error):
+    def falla(*a, **k):
+        raise error
+
+    monkeypatch.setattr(pipeline, "analizar_fotogramas", falla)
+    monkeypatch.setattr(pipeline, "mejores_fotogramas", lambda video: FOTOS)
+    sb = SupabaseFalso()
+    with pytest.raises(type(error)):
+        pipeline.procesar_ticket(sb, 1, "x.mp4", 0, 0)
+    assert sb.updates == []  # sigue en 'recibido'; el vecino no recibe "graba de nuevo"
