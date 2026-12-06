@@ -373,6 +373,7 @@
         "lng",
         "foto_antes_url",
         "foto_despues_url",
+        "oficio_url",
         "created_at",
         "updated_at"
       ],
@@ -417,6 +418,12 @@
           ]
         },
         "foto_despues_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "oficio_url": {
           "type": [
             "string",
             "null"

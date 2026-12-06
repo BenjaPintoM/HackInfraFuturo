@@ -348,6 +348,45 @@ def test_pipeline_procesar_ticket_notifica_vecino_descartado_con_motivo(
     assert motivo and "video" in motivo.lower()
 
 
+def test_meta_envia_oficio_como_documento(monkeypatch: pytest.MonkeyPatch):
+    from app.services.whatsapp import MetaWhatsAppService
+
+    captured: dict[str, Any] = {}
+
+    class FakeResponse:
+        is_error = False
+        content = b'{"messages": [{"id": "wamid.doc1"}]}'
+
+        def json(self) -> dict[str, Any]:
+            return {"messages": [{"id": "wamid.doc1"}]}
+
+    def fake_post(url: str, json: dict[str, Any], headers: dict[str, str], timeout: float):
+        captured["url"] = url
+        captured["json"] = json
+        captured["headers"] = headers
+        return FakeResponse()
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    ticket = _load_ticket("ticket_critico.json").model_copy(
+        update={"estado": "cerrado", "oficio_url": "https://example.supabase.co/storage/v1/object/public/fotos/oficios/42.pdf"}
+    )
+    svc = MetaWhatsAppService(token="tok", phone_number_id="12345")
+    res = svc.notificar_vecino_oficio(ticket)
+    assert res["sent"] is True
+    assert res["sid"] == "wamid.doc1"
+    assert captured["json"]["type"] == "document"
+    assert captured["json"]["document"]["link"] == ticket.oficio_url
+    assert captured["json"]["document"]["filename"] == "oficio-guardared-42.pdf"
+
+
+def test_notificar_vecino_oficio_sin_url():
+    from app.services.whatsapp import MetaWhatsAppService
+
+    ticket = _load_ticket("ticket_critico.json")
+    svc = MetaWhatsAppService(token="tok", phone_number_id="12345")
+    assert svc.notificar_vecino_oficio(ticket) == {"sent": False, "reason": "missing_oficio"}
+
+
 # --- Meta WhatsApp Cloud API (transporte por defecto) ---
 
 def _meta(**kw):

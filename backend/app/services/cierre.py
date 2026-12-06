@@ -215,10 +215,23 @@ def _ejecutar_verificacion(
         if emitir is None:
             # Import diferido: app.services.oficio importa descargar_foto de este módulo.
             from app.services.oficio import emitir_oficio_en_segundo_plano as emitir
+        emitido = None
         try:
-            emitir(ticket_id, repo=repo)
+            emitido = emitir(ticket_id, repo=repo)
         except Exception as exc:
             logger.warning("Ticket #%s cerrado, pero falló la emisión del oficio: %s", ticket_id, exc)
+
+        if emitido is not None and getattr(emitido, "oficio_url", None):
+            notificar_oficio = getattr(whatsapp, "notificar_vecino_oficio", None)
+            if callable(notificar_oficio):
+                try:
+                    notificar_oficio(emitido)
+                except Exception as exc:
+                    logger.warning(
+                        "Oficio #%s emitido, pero falló el envío del PDF por WhatsApp: %s",
+                        ticket_id,
+                        exc,
+                    )
         return resultado
 
     phone = _telefono_cuadrilla()

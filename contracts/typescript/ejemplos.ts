@@ -269,6 +269,7 @@ function validarTicketPublico(
     lng: exigirNumeroEnRango(raw.lng, -180, 180, "lng"),
     foto_antes_url: raw.foto_antes_url,
     foto_despues_url: raw.foto_despues_url,
+    oficio_url: raw.oficio_url,
     created_at: raw.created_at,
     updated_at: raw.updated_at,
   };

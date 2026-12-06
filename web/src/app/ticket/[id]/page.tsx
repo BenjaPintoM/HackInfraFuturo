@@ -12,6 +12,8 @@ import {
   Camera,
   RefreshCw,
   WifiOff,
+  Download,
+  FileText,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import {
@@ -385,6 +387,34 @@ function SeguimientoTicketContenido() {
                 );
               })}
             </ol>
+          </section>
+        )}
+
+        {ticket.estado === "cerrado" && ticket.oficio_url && (
+          <section className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 shadow-xs space-y-3">
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                <FileText className="h-4 w-4" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-sm font-bold text-emerald-950">
+                  Oficio de respaldo disponible
+                </h2>
+                <p className="text-xs text-emerald-800">
+                  El despeje fue verificado y documentado oficialmente. Puedes
+                  descargar el informe sin datos personales.
+                </p>
+              </div>
+            </div>
+            <a
+              href={ticket.oficio_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 sm:w-auto"
+            >
+              <Download className="h-4 w-4" />
+              Descargar oficio (PDF)
+            </a>
           </section>
         )}
 

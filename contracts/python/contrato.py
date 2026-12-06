@@ -117,6 +117,7 @@ class TicketPublico(_Estricto):
     lng: Lng
     foto_antes_url: str | None
     foto_despues_url: str | None
+    oficio_url: str | None
     created_at: datetime
     updated_at: datetime
 

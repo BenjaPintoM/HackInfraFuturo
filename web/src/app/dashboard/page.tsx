@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import React, { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -145,15 +144,6 @@ function describirPasoFlujo(paso: EstadoTicket, ticket: Ticket): string {
 }
 
 export default function DashboardComunalPage() {
-  const router = useRouter();
-  const handleCerrarSesion = async () => {
-    try {
-      const supabase = getSupabaseClient();
-      await supabase.auth.signOut();
-    } finally {
-      router.replace("/");
-    }
-  };
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [ticketActivoId, setTicketActivoId] = useState<number | null>(null);
   const [cargando, setCargando] = useState(true);
