@@ -56,6 +56,7 @@ function SeguimientoTicketContenido() {
   const rawId = Array.isArray(params?.id) ? params.id[0] : params?.id ?? "";
   const ticketId = Number(rawId);
   const [otroTicketId, setOtroTicketId] = useState("");
+  const [fotoError, setFotoError] = useState(false);
 
   const [ticket, setTicket] = useState<TicketPublico | null>(null);
   const [estadoCarga, setEstadoCarga] = useState<EstadoCarga>("cargando");

@@ -196,12 +196,14 @@ export default function HomePage() {
                   aria-disabled="true"
                   className="flex w-full cursor-not-allowed items-center justify-center rounded-xl bg-whatsapp/60 px-6 py-3.5 text-sm font-semibold text-white"
                 >
-                  Reportar un riesgo por WhatsApp (configura NEXT_PUBLIC_WHATSAPP_NUMBER)
+                  Reportar un riesgo por WhatsApp
                 </div>
               )}
 
               <p className="text-xs text-slate-600">
-                Envía un video y tu ubicación desde WhatsApp.
+                {hasWhatsappConfigured
+                  ? "Envía un video y tu ubicación desde WhatsApp."
+                  : "Envía un video y tu ubicación desde WhatsApp (configura NEXT_PUBLIC_WHATSAPP_NUMBER para activar el enlace directo)."}
               </p>
             </div>
 
@@ -280,6 +282,7 @@ export default function HomePage() {
 
           <div
             id="login-card"
+            className="scroll-mt-24 flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7"
             className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7"
           >
             <div>
