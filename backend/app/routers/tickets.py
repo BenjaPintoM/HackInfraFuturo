@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import hmac
 
-from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.contrato import Ticket, TicketPublico, TransicionInvalida, validar_transicion
+from app.services.elevenlabs import VoiceDispatcher, get_voice_dispatcher
 from app.services.supabase_client import (
     ConcurrentStateError,
     SupabaseAPIError,
@@ -75,9 +76,11 @@ def obtener_ticket_publico(
 @router.post("/{ticket_id}/aprobar", response_model=Ticket)
 def aprobar_despacho(
     ticket_id: int,
+    background_tasks: BackgroundTasks,
     repo: TicketRepository = Depends(get_ticket_repo),
+    voice: VoiceDispatcher = Depends(get_voice_dispatcher),
 ) -> Ticket:
-    """Aprueba el despacho municipal: pasa el ticket de `analizado` a `aprobado`."""
+    """Aprueba el despacho municipal (`analizado` → `aprobado`) y dispara la llamada de voz."""
     # TODO(#18): validar JWT de Supabase Auth y rol admin_municipal.
     ticket = _get_ticket_or_404(repo, ticket_id)
     try:
@@ -86,7 +89,7 @@ def aprobar_despacho(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
     try:
-        return repo.update_ticket(
+        updated = repo.update_ticket(
             ticket_id,
             {"estado": "aprobado"},
             expected_estado=ticket.estado,
@@ -95,6 +98,32 @@ def aprobar_despacho(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except SupabaseAPIError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+
+    background_tasks.add_task(voice.disparar_llamada_despacho, updated)
+    return updated
+
+
+@router.post("/{ticket_id}/llamar")
+def reintentar_llamada_despacho(
+    ticket_id: int,
+    x_tool_secret: str | None = Header(default=None, alias="X-Tool-Secret"),
+    repo: TicketRepository = Depends(get_ticket_repo),
+    voice: VoiceDispatcher = Depends(get_voice_dispatcher),
+) -> dict[str, object]:
+    """Reintenta la llamada saliente de ElevenLabs para un ticket en estado `aprobado`."""
+    # TODO(#18): validar JWT de Supabase Auth y rol admin_municipal.
+    _verify_tool_secret(x_tool_secret)
+    ticket = _get_ticket_or_404(repo, ticket_id)
+    if ticket.estado != "aprobado":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Solo se puede llamar para tickets en estado 'aprobado' "
+                f"(estado actual: '{ticket.estado}')."
+            ),
+        )
+    result = voice.disparar_llamada_despacho(ticket)
+    return {"ticket_id": ticket.id, **result}
 
 
 @router.post("/{ticket_id}/aceptar-orden", response_model=Ticket)

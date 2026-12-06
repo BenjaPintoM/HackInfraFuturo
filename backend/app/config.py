@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     elevenlabs_agent_id: str = ""
     elevenlabs_agent_phone_number_id: str = ""
     jefe_cuadrilla_phone: str = ""
+    jefe_cuadrilla_empresa_id: int = 1
     tool_secret: str = ""
 
     # Nominatim (OpenStreetMap)
