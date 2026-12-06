@@ -71,6 +71,16 @@ export interface AnalisisVision {
   fotograma_principal: IndiceFotograma;
 }
 
+/** Comparación antes/después de la poda (#14). Cierra el ticket si `despejado` y confiable. */
+export interface VerificacionDespeje {
+  /** `true` si ninguna rama toca el cable ni queda a menos de ~1 m (poda realizada). */
+  despejado: boolean;
+  /** Confianza del modelo en `despejado`, en el rango [0, 1]. */
+  confianza: number;
+  /** Una frase en español (1 a 200 caracteres) para la cuadrilla y el dashboard. */
+  descripcion: string;
+}
+
 /**
  * Resumen del pronóstico de Open-Meteo para las próximas 72 h en la coordenada
  * del ticket. Se almacena en `tickets.clima`.
