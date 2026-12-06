@@ -98,7 +98,7 @@ class NoOpWhatsAppNotifier:
     def notificar_vecino_cierre(self, ticket: Ticket):
         return {"sent": False, "reason": "test"}
 
-    def notificar_vecino_descartado(self, ticket: Ticket):
+    def notificar_vecino_descartado(self, ticket: Ticket, motivo: str | None = None):
         return {"sent": False, "reason": "test"}
 
 

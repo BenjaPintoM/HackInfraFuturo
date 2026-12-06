@@ -25,11 +25,12 @@ from typing import Any, Literal
 import httpx
 
 from app.config import settings
-from app.contrato import AnalisisVision, Clima, Jurisdiccion, RiesgoDetalle, validar_transicion
+from app.contrato import AnalisisVision, Clima, Jurisdiccion, RiesgoDetalle, Ticket, validar_transicion
 from app.ia.clima import obtener_clima
 from app.ia.frames import ErrorFotogramas, Fotograma, mejores_fotogramas
 from app.ia.riesgo import calcular_riesgo, determinar_jurisdiccion
 from app.ia.vision import ErrorVision, analizar_fotogramas
+from app.services.whatsapp import WhatsAppNotifier, get_whatsapp_notifier
 
 log = logging.getLogger(__name__)
 
@@ -91,8 +92,16 @@ def campos_ticket(resultado: ResultadoAnalisis, foto_antes_url: str | None) -> d
     }
 
 
-def guardar_resultado(supabase: Any, ticket_id: int, resultado: ResultadoAnalisis) -> dict[str, Any]:
-    """Sube la foto del antes y actualiza el ticket. Solo actualiza si sigue en 'recibido'."""
+def _guardar_resultado_con_fila(
+    supabase: Any,
+    ticket_id: int,
+    resultado: ResultadoAnalisis,
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Sube la foto del antes y actualiza el ticket si sigue en 'recibido'.
+
+    Devuelve `(campos, fila_actualizada)`. `fila_actualizada` es `None` si ningún
+    registro fue modificado (por ejemplo, si otro proceso ya movió el ticket).
+    """
     validar_transicion("recibido", resultado.estado)
     foto_url = None
     if resultado.foto_antes_jpeg:
@@ -101,21 +110,47 @@ def guardar_resultado(supabase: Any, ticket_id: int, resultado: ResultadoAnalisi
         almacen.upload(ruta, resultado.foto_antes_jpeg, {"content-type": "image/jpeg", "upsert": "true"})
         foto_url = almacen.get_public_url(ruta)
     campos = campos_ticket(resultado, foto_url)
-    (
+    resp = (
         supabase.table("tickets")
         .update(campos)
         .eq("id", ticket_id)
         .eq("estado", "recibido")  # evita pisar un ticket que otro proceso ya movió
         .execute()
     )
+    data = getattr(resp, "data", None)
+    fila = data[0] if isinstance(data, list) and data else None
+    return campos, fila
+
+
+def guardar_resultado(supabase: Any, ticket_id: int, resultado: ResultadoAnalisis) -> dict[str, Any]:
+    """Sube la foto del antes y actualiza el ticket. Solo actualiza si sigue en 'recibido'."""
+    campos, _ = _guardar_resultado_con_fila(supabase, ticket_id, resultado)
     return campos
 
 
-def procesar_ticket(supabase: Any, ticket_id: int, video: Path | str, lat: float, lng: float) -> ResultadoAnalisis:
+def procesar_ticket(
+    supabase: Any,
+    ticket_id: int,
+    video: Path | str,
+    lat: float,
+    lng: float,
+    *,
+    whatsapp: WhatsAppNotifier | None = None,
+) -> ResultadoAnalisis:
     resultado = analizar_video(video, lat, lng)
-    guardar_resultado(supabase, ticket_id, resultado)
+    _, fila = _guardar_resultado_con_fila(supabase, ticket_id, resultado)
     log.info("Ticket %s → %s (%s)", ticket_id, resultado.estado,
              resultado.riesgo_detalle.nivel if resultado.riesgo_detalle else resultado.motivo)
+    if fila is not None:
+        try:
+            ticket = Ticket.model_validate(fila)
+            notifier = whatsapp or get_whatsapp_notifier()
+            if resultado.estado == "analizado":
+                notifier.notificar_vecino_ticket_creado(ticket)
+            else:
+                notifier.notificar_vecino_descartado(ticket, motivo=resultado.motivo)
+        except Exception as exc:
+            log.warning("No se pudo notificar al vecino para ticket #%s: %s", ticket_id, exc)
     return resultado
 
 

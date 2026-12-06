@@ -26,7 +26,23 @@ class WhatsAppNotifier(Protocol):
 
     def notificar_vecino_cierre(self, ticket: Ticket) -> dict[str, Any]: ...
 
-    def notificar_vecino_descartado(self, ticket: Ticket) -> dict[str, Any]: ...
+    def notificar_vecino_descartado(
+        self,
+        ticket: Ticket,
+        motivo: str | None = None,
+    ) -> dict[str, Any]: ...
+
+
+def mask_phone(phone: str) -> str:
+    """Enmascara un número telefónico para logs (ej. +56912345678 -> +569****5678)."""
+    clean = phone.strip()
+    prefix = ""
+    if clean.startswith("whatsapp:"):
+        prefix = "whatsapp:"
+        clean = clean[len("whatsapp:") :]
+    if len(clean) <= 6:
+        return f"{prefix}****"
+    return f"{prefix}{clean[:4]}****{clean[-4:]}"
 
 
 def format_whatsapp_number(phone: str) -> str:
@@ -91,15 +107,15 @@ def mensaje_vecino_cierre(ticket: Ticket, app_base_url: str | None = None) -> st
     )
 
 
-def mensaje_vecino_descartado(ticket: Ticket) -> str:
-    motivo = (
-        ticket.analisis.descripcion
-        if ticket.analisis is not None
-        else "No se distinguen claramente las ramas y el tendido eléctrico."
+def mensaje_vecino_descartado(ticket: Ticket, motivo: str | None = None) -> str:
+    razon = (
+        motivo
+        or (ticket.analisis.descripcion if ticket.analisis is not None else None)
+        or "No se distinguen claramente las ramas y el tendido eléctrico."
     )
     return (
         f"GuardaRed — Ticket #{ticket.id} no pudo validarse\n"
-        f"Motivo: {motivo}\n"
+        f"Motivo: {razon}\n"
         f"Por favor envía un nuevo video donde se vean claramente las ramas y los cables."
     )
 
@@ -138,12 +154,19 @@ class TwilioWhatsAppService:
 
     def enviar_mensaje(self, to_phone: str, body: str) -> dict[str, Any]:
         """Envía un mensaje de WhatsApp vía Twilio sin propagar excepciones."""
+        masked = mask_phone(to_phone) if to_phone else "(vacío)"
         if not self.is_configured():
-            logger.warning("Twilio WhatsApp no configurado; se omite envío a %s.", to_phone)
+            logger.warning("Twilio WhatsApp no configurado; se omite envío a %s.", masked)
             return {"sent": False, "reason": "unconfigured"}
         if not to_phone or not to_phone.strip():
             logger.warning("Teléfono destino vacío; se omite envío de WhatsApp.")
             return {"sent": False, "reason": "missing_recipient"}
+
+        if "localhost" in self.app_base_url or "127.0.0.1" in self.app_base_url:
+            logger.warning(
+                "APP_BASE_URL apunta a '%s'; los enlaces enviados por WhatsApp no abrirán desde celulares.",
+                self.app_base_url,
+            )
 
         url = f"https://api.twilio.com/2010-04-01/Accounts/{self.account_sid}/Messages.json"
         data = {
@@ -160,10 +183,10 @@ class TwilioWhatsAppService:
             )
             resp.raise_for_status()
             payload = resp.json() if resp.content else {}
-            logger.info("WhatsApp enviado a %s (sid=%s).", to_phone, payload.get("sid"))
+            logger.info("WhatsApp enviado a %s (sid=%s).", masked, payload.get("sid"))
             return {"sent": True, "sid": payload.get("sid"), "response": payload}
         except httpx.HTTPError as exc:
-            logger.error("Error enviando WhatsApp a %s: %s", to_phone, exc)
+            logger.error("Error enviando WhatsApp a %s: %s", masked, exc)
             return {"sent": False, "reason": str(exc)}
 
     def notificar_vecino_ticket_creado(self, ticket: Ticket) -> dict[str, Any]:
@@ -189,10 +212,14 @@ class TwilioWhatsAppService:
             mensaje_vecino_cierre(ticket, self.app_base_url),
         )
 
-    def notificar_vecino_descartado(self, ticket: Ticket) -> dict[str, Any]:
+    def notificar_vecino_descartado(
+        self,
+        ticket: Ticket,
+        motivo: str | None = None,
+    ) -> dict[str, Any]:
         return self.enviar_mensaje(
             ticket.reporter_phone,
-            mensaje_vecino_descartado(ticket),
+            mensaje_vecino_descartado(ticket, motivo=motivo),
         )
 
 
