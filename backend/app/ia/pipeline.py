@@ -7,9 +7,11 @@ Uso desde el webhook (#6), en un BackgroundTask de FastAPI:
 
 Transiciones (contracts/README.md §4):
 - escena válida            → 'analizado' con analisis, clima, riesgo, jurisdicción y foto_antes_url
-- escena inválida o falla de la IA (tras 1 reintento) → 'descartado'
-- falla Open-Meteo         → se queda en 'recibido' y se lanza ErrorClima (se puede reintentar)
-- falta MISTRAL_API_KEY    → se queda en 'recibido' y se lanza ErrorConfiguracion
+- escena inválida, video ilegible o salida de Mistral inválida (tras 1 reintento) → 'descartado'
+- Mistral caído o con rate limit (tras 1 reintento) → queda 'recibido', se lanza ErrorServicioIA
+- sin key, sin saldo, modelo inexistente o payload rechazado → queda 'recibido', se lanza ErrorConfiguracion
+- falla Open-Meteo → queda 'recibido', se lanza ErrorClima
+Nunca se descarta un ticket por una falla nuestra: el vecino no tiene que volver a grabar.
 """
 
 from __future__ import annotations

@@ -50,11 +50,20 @@ Responde únicamente con el JSON pedido."""
 
 
 class ErrorVision(RuntimeError):
-    pass
+    """Mistral respondió, pero su salida no cumple el contrato (tras el reintento): el ticket se descarta."""
 
 
 class ErrorConfiguracion(RuntimeError):
-    """Falta configuración del servidor: no es culpa del video, no se descarta el ticket."""
+    """Problema nuestro (sin key, sin saldo, modelo inexistente, payload rechazado): el ticket queda 'recibido'."""
+
+
+class ErrorServicioIA(RuntimeError):
+    """Mistral caído, lento o con rate limit (tras el reintento): el ticket queda 'recibido' para reintentar."""
+
+
+# Estos códigos no se arreglan reintentando: 400 payload/schema rechazado, 401 key inválida,
+# 402 sin saldo, 403 sin permiso, 404 modelo inexistente, 422 parámetros inválidos.
+ERRORES_CONFIGURACION = {400, 401, 402, 403, 404, 422}
 
 
 @cache
@@ -118,7 +127,10 @@ def analizar_fotogramas(
     modelo: str | None = None,
     intentos: int = 2,
 ) -> AnalisisVision:
-    """Llama a Mistral y devuelve un AnalisisVision válido. Reintenta 1 vez ante cualquier falla."""
+    """Llama a Mistral y devuelve un AnalisisVision válido.
+
+    Reintenta 1 vez solo lo que puede arreglarse reintentando (red, 5xx, 429, salida inválida).
+    """
     if not fotogramas:
         raise ErrorVision("No hay fotogramas para analizar")
     api_key = api_key or settings.mistral_api_key
@@ -127,15 +139,32 @@ def analizar_fotogramas(
     payload = construir_payload(fotogramas, modelo or settings.mistral_vision_model)
     cliente = http or httpx.Client(timeout=TIMEOUT_S)
     ultimo_error: Exception | None = None
+    salida_invalida = False
     try:
         for _ in range(intentos):
             try:
                 r = cliente.post(URL_MISTRAL, json=payload, headers={"Authorization": f"Bearer {api_key}"})
+            except httpx.HTTPError as e:  # red / timeout: transitorio
+                ultimo_error, salida_invalida = e, False
+                continue
+            if r.status_code in ERRORES_CONFIGURACION:
+                # Reintentar no sirve y cada llamada cuesta: falla de inmediato.
+                raise ErrorConfiguracion(f"Mistral HTTP {r.status_code}: {_extracto(r)}")
+            if r.status_code == 429 or r.status_code >= 500:
+                ultimo_error, salida_invalida = ErrorServicioIA(f"Mistral HTTP {r.status_code}: {_extracto(r)}"), False
+                continue
+            try:
                 r.raise_for_status()
                 return _parsear(r.json(), len(fotogramas))
             except (httpx.HTTPError, ValidationError, KeyError, IndexError, ValueError) as e:
-                ultimo_error = e
+                ultimo_error, salida_invalida = e, True
     finally:
         if http is None:
             cliente.close()
-    raise ErrorVision(f"Mistral falló tras {intentos} intentos: {ultimo_error}") from ultimo_error
+    if salida_invalida:
+        raise ErrorVision(f"Mistral devolvió una respuesta inválida {intentos} veces: {ultimo_error}") from ultimo_error
+    raise ErrorServicioIA(f"Mistral no disponible tras {intentos} intentos: {ultimo_error}") from ultimo_error
+
+
+def _extracto(r: httpx.Response, largo: int = 300) -> str:
+    return r.text[:largo].replace("\n", " ")

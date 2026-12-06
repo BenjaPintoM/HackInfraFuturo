@@ -23,7 +23,7 @@ class Settings(BaseSettings):
 
     # Mistral AI
     mistral_api_key: str = ""
-    mistral_vision_model: str = "pixtral-12b-2409"
+    mistral_vision_model: str = "mistral-medium-latest"
     mistral_text_model: str = "mistral-small-latest"
 
     # Twilio (WhatsApp Sandbox + Voz)
