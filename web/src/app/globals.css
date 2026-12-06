@@ -6,10 +6,15 @@
   --color-brand-hover: #0044cc;
   --color-navy: #0b1220;
   --color-whatsapp: #15803d;
+  --color-whatsapp-hover: #166534;
   --color-riesgo-bajo: #16a34a;
   --color-riesgo-medio: #f59e0b;
   --color-riesgo-critico: #dc2626;
+  --color-riesgo-pendiente: #64748b;
   --color-background: #f8fafc;
+  --color-surface-muted: #f4f6f9;
+  --color-warning-soft: #fef6e7;
+  --color-warning-card: #fef9ec;
   --color-ink: #0f172a;
 }
 

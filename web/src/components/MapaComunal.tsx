@@ -24,11 +24,18 @@ const ETIQUETA_LINEA: Record<string, string> = {
   desconocida: "Red eléctrica",
 };
 
+const RING_RIESGO: Record<NivelRiesgo, string> = {
+  critico: "rgba(220, 38, 38, 0.28)",
+  medio: "rgba(245, 158, 11, 0.28)",
+  bajo: "rgba(22, 163, 74, 0.28)",
+};
+
 function crearIconoRiesgo(nivel: NivelRiesgo | null, seleccionado: boolean) {
-  const color = nivel ? COLOR_RIESGO[nivel] : "#64748b";
+  const color = nivel ? COLOR_RIESGO[nivel] : "var(--color-riesgo-pendiente, #64748b)";
+  const ringColor = nivel ? RING_RIESGO[nivel] : "rgba(100, 116, 139, 0.28)";
   const size = seleccionado ? 20 : 14;
   const ring = seleccionado
-    ? "box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.25);"
+    ? `box-shadow: 0 0 0 6px ${ringColor};`
     : "box-shadow: 0 2px 5px rgba(0,0,0,0.3);";
 
   return L.divIcon({
@@ -46,13 +53,19 @@ function crearIconoRiesgo(nivel: NivelRiesgo | null, seleccionado: boolean) {
   });
 }
 
-function CentrarMapa({ coords }: { coords: [number, number] | null }) {
+function CentrarMapa({
+  ticketId,
+  lat,
+  lng,
+}: {
+  ticketId: number;
+  lat: number;
+  lng: number;
+}) {
   const map = useMap();
   useEffect(() => {
-    if (coords) {
-      map.flyTo(coords, 15, { duration: 0.7 });
-    }
-  }, [coords, map]);
+    map.flyTo([lat, lng], 15, { duration: 0.7 });
+  }, [ticketId, lat, lng, map]);
   return null;
 }
 
@@ -62,6 +75,7 @@ interface MapaComunalProps {
   onSelectTicket: (ticket: Ticket) => void;
   onAprobarDespacho: (ticketId: number) => Promise<void>;
   aprobandoId: number | null;
+  errorAprobar: string | null;
 }
 
 export default function MapaComunal({
@@ -70,7 +84,9 @@ export default function MapaComunal({
   onSelectTicket,
   onAprobarDespacho,
   aprobandoId,
+  errorAprobar,
 }: MapaComunalProps) {
+  // Centro por defecto en San Joaquín, Santiago
   const centroInicial: [number, number] =
     tickets.length > 0 ? [tickets[0].lat, tickets[0].lng] : [-33.495, -70.625];
 
@@ -87,23 +103,30 @@ export default function MapaComunal({
       />
 
       {ticketActivo && (
-        <CentrarMapa coords={[ticketActivo.lat, ticketActivo.lng]} />
+        <CentrarMapa
+          ticketId={ticketActivo.id}
+          lat={ticketActivo.lat}
+          lng={ticketActivo.lng}
+        />
       )}
 
       {tickets.map((t) => {
-        const esCritico = t.riesgo === "critico";
+        const seleccionado = ticketActivo?.id === t.id;
         const puedeAprobar = puedeTransicionar(t.estado, "aprobado");
         const etiquetaBadge = t.analisis
-          ? `${ETIQUETA_CONTACTO[t.analisis.contacto] || "Contacto"} · ${
-              ETIQUETA_LINEA[t.analisis.tipo_linea] || "Media tensión"
+          ? `${ETIQUETA_CONTACTO[t.analisis.contacto] ?? t.analisis.contacto} · ${
+              ETIQUETA_LINEA[t.analisis.tipo_linea] ?? t.analisis.tipo_linea
             }`
-          : "Contacto · Media tensión";
+          : null;
 
         return (
           <Marker
             key={t.id}
             position={[t.lat, t.lng]}
-            icon={crearIconoRiesgo(t.riesgo, ticketActivo?.id === t.id)}
+            title={`Ticket #${t.id} - ${
+              t.riesgo ? `Riesgo ${t.riesgo}` : ETIQUETA_ESTADO[t.estado]
+            }`}
+            icon={crearIconoRiesgo(t.riesgo, seleccionado)}
             eventHandlers={{
               click: () => onSelectTicket(t),
             }}
@@ -118,8 +141,15 @@ export default function MapaComunal({
                       alt={`Ticket #${t.id}`}
                       className="h-full w-full object-cover"
                     />
-                    {esCritico && (
-                      <span className="absolute top-2 left-2 rounded-md bg-riesgo-critico px-2 py-0.5 text-[10px] font-bold text-white">
+                    {etiquetaBadge && (
+                      <span
+                        style={{
+                          backgroundColor: t.riesgo
+                            ? COLOR_RIESGO[t.riesgo]
+                            : "#475569",
+                        }}
+                        className="absolute top-2 left-2 rounded-md px-2 py-0.5 text-[10px] font-bold text-white"
+                      >
                         {etiquetaBadge}
                       </span>
                     )}
@@ -128,34 +158,58 @@ export default function MapaComunal({
 
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
-                    Ticket #{t.id} · Riesgo{" "}
-                    {(t.riesgo || "pendiente").toUpperCase()}
+                    Ticket #{t.id} ·{" "}
+                    {t.riesgo
+                      ? `Riesgo ${t.riesgo.toUpperCase()}`
+                      : ETIQUETA_ESTADO[t.estado]}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    {t.direccion || `${t.lat.toFixed(4)}, ${t.lng.toFixed(4)}`}
+                    {t.direccion ?? `${t.lat.toFixed(4)}, ${t.lng.toFixed(4)}`}
                   </p>
                 </div>
 
                 <div className="space-y-1 text-[11px] leading-snug">
-                  {t.analisis?.confianza != null && (
-                    <p className="font-semibold text-amber-600">
-                      Confianza de la IA {Math.round(t.analisis.confianza * 100)}%
-                    </p>
-                  )}
-                  <p className="font-semibold text-riesgo-critico">
-                    Viento pronosticado:{" "}
-                    {t.clima?.rafaga_max_kmh
-                      ? `${Math.round(t.clima.rafaga_max_kmh)} km/h`
-                      : "60 km/h el jueves"}
+                  <p className="text-slate-600">
+                    Confianza IA:{" "}
+                    <span className="font-semibold text-slate-800">
+                      {t.analisis?.confianza != null
+                        ? `${Math.round(t.analisis.confianza * 100)}%`
+                        : "Pendiente de análisis"}
+                    </span>
+                  </p>
+                  <p className="text-slate-600">
+                    Ráfaga máxima (72 h):{" "}
+                    <span className="font-semibold text-slate-800">
+                      {t.clima?.rafaga_max_kmh != null
+                        ? `${Math.round(t.clima.rafaga_max_kmh)} km/h`
+                        : "—"}
+                    </span>
                   </p>
                   <p className="text-slate-600">
                     Jurisdicción:{" "}
-                    {t.jurisdiccion === "municipal"
-                      ? "Cuadrilla municipal"
-                      : "Contratista eléctrica"}
+                    <span className="font-semibold text-slate-800">
+                      {t.jurisdiccion === "municipal"
+                        ? "Cuadrilla municipal"
+                        : t.jurisdiccion === "electrica"
+                        ? "Contratista eléctrica"
+                        : "Por determinar"}
+                    </span>
                   </p>
-                  <p className="text-slate-400">Asignada a PodaSur SpA</p>
+                  {t.analisis?.descripcion && (
+                    <p className="rounded-md bg-slate-50 p-1.5 text-slate-600">
+                      {t.analisis.descripcion}
+                    </p>
+                  )}
                 </div>
+
+                {errorAprobar && seleccionado && (
+                  <p
+                    role="alert"
+                    className="rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-medium text-riesgo-critico"
+                  >
+                    {errorAprobar}
+                  </p>
+                )}
 
                 {puedeAprobar ? (
                   <button
