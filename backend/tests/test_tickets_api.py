@@ -15,6 +15,7 @@ from app.config import settings
 from app.contrato import EstadoTicket, Ticket
 from app.main import app
 from app.routers.tickets import MAX_IMAGE_BYTES, subir_foto_despues
+from app.services.elevenlabs import get_voice_dispatcher
 from app.services.supabase_client import ConcurrentStateError, get_ticket_repo
 
 EJEMPLOS_DIR = Path(__file__).resolve().parents[2] / "contracts" / "ejemplos"
@@ -78,10 +79,16 @@ def repo() -> InMemoryTicketRepo:
     return InMemoryTicketRepo([critico, recibido])
 
 
+class NoOpVoiceDispatcher:
+    def disparar_llamada_despacho(self, ticket: Ticket, to_number: str | None = None):
+        return {"triggered": False, "reason": "test"}
+
+
 @pytest.fixture
 def client(repo: InMemoryTicketRepo, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(settings, "tool_secret", "")
     app.dependency_overrides[get_ticket_repo] = lambda: repo
+    app.dependency_overrides[get_voice_dispatcher] = lambda: NoOpVoiceDispatcher()
     yield TestClient(app)
     app.dependency_overrides.clear()
 
