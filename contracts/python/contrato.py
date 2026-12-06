@@ -98,6 +98,7 @@ class Ticket(_Estricto):
     created_at: datetime
     updated_at: datetime
     closed_at: datetime | None = None
+    verificacion: VerificacionDespeje | None = None
 
     def a_publico(self) -> TicketPublico:
         """Proyección sin datos personales para la página de seguimiento."""
@@ -120,6 +121,7 @@ class TicketPublico(_Estricto):
     oficio_url: str | None
     created_at: datetime
     updated_at: datetime
+    verificacion: VerificacionDespeje | None = None
 
 
 # --- Máquina de estados ---------------------------------------------------

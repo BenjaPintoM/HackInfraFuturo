@@ -11,6 +11,9 @@ import {
   verifyEmailOtp,
 } from "@/lib/auth";
 import { getSupabaseClient } from "@/lib/supabase";
+import { Navbar } from "@/components/Navbar";
+import { Button, clasesBoton } from "@/components/ui";
+import { prefiereMenosMovimiento } from "@/lib/mapa";
 
 export default function HomePage() {
   const router = useRouter();
@@ -75,7 +78,8 @@ export default function HomePage() {
 
   const scrollToLogin = () => {
     const el = document.getElementById("login-card");
-    el?.scrollIntoView({ behavior: "smooth" });
+    el?.scrollIntoView({ behavior: prefiereMenosMovimiento() ? "auto" : "smooth" });
+    document.getElementById("login-email")?.focus({ preventScroll: true });
   };
 
   const handleSendMagicLink = async (e: React.FormEvent) => {
@@ -144,83 +148,80 @@ export default function HomePage() {
     }
   };
 
+  const claseInput = (conError: boolean) =>
+    `w-full rounded-xl border bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-brand ${
+      conError ? "border-riesgo-critico" : "border-line-strong"
+    }`;
+
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      <Navbar variant="dark" onIngresar={scrollToLogin} />
       <section className="bg-navy text-white">
-        <div className="mx-auto max-w-6xl px-5 pt-6 pb-14 sm:px-8 sm:pt-8 sm:pb-16">
-          <header className="flex items-center justify-between">
-            <span className="text-lg font-bold tracking-tight text-white">
-              GuardaRed
-            </span>
-            <button
-              onClick={scrollToLogin}
-              className="rounded-lg border border-slate-700 bg-slate-800/70 px-4 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
-            >
-              Ingresar
-            </button>
-          </header>
-
-          <div className="mt-10 max-w-3xl sm:mt-14">
-            <p className="text-[11px] font-semibold tracking-widest text-emerald-400 uppercase">
-              INTELIGENCIA TERRITORIAL / CHILE
-            </p>
-            <h1 className="mt-3 text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl lg:text-[42px]">
-              Prevención inteligente de cortes eléctricos mediante IA
+        <div className="mx-auto max-w-6xl px-5 pt-6 pb-12 sm:px-8 sm:pt-10 sm:pb-16">
+          <div className="max-w-3xl">
+            <h1 className="text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl lg:text-[42px]">
+              Avisa de una rama sobre los cables antes de que corte la luz
             </h1>
             <p className="mt-3 text-sm text-slate-300 sm:text-base">
-              Del primer reporte en terreno a la poda verificada.
+              Envía un video por WhatsApp. La municipalidad evalúa el riesgo,
+              despacha una cuadrilla de poda y puedes seguir tu reporte hasta
+              que quede resuelto.
             </p>
           </div>
         </div>
       </section>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 sm:px-8 sm:py-10 space-y-6">
-        <section className="rounded-2xl border border-emerald-200 bg-[#EAF6EE] p-5 sm:p-7">
+        <section
+          aria-labelledby="titulo-reportar"
+          className="rounded-2xl border border-emerald-200 bg-whatsapp-soft p-5 sm:p-7"
+        >
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="flex-1 space-y-3">
-              <p className="text-[11px] font-bold tracking-wider text-whatsapp uppercase">
-                PARA VECINAS Y VECINOS
-              </p>
+              <h2 id="titulo-reportar" className="text-base font-bold text-slate-900">
+                Reporta un riesgo en tu calle
+              </h2>
 
               {hasWhatsappConfigured ? (
                 <a
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex w-full items-center justify-center rounded-xl bg-whatsapp px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#166534]"
+                  className={clasesBoton("whatsapp", "w-full py-3")}
                 >
-                  Reportar un riesgo por WhatsApp
+                  Reportar por WhatsApp
                 </a>
               ) : (
                 <div
                   aria-disabled="true"
-                  className="flex w-full cursor-not-allowed items-center justify-center rounded-xl bg-whatsapp/60 px-6 py-3.5 text-sm font-semibold text-white"
+                  className="flex min-h-11 w-full cursor-not-allowed items-center justify-center rounded-xl bg-slate-300 px-6 py-3 text-sm font-semibold text-slate-700"
                 >
-                  Reportar un riesgo por WhatsApp
+                  Reportar por WhatsApp (no disponible)
                 </div>
               )}
 
-              <p className="text-xs text-slate-600">
+              <p className="text-sm text-slate-700">
                 {hasWhatsappConfigured
-                  ? "Envía un video y tu ubicación desde WhatsApp."
-                  : "Envía un video y tu ubicación desde WhatsApp (configura NEXT_PUBLIC_WHATSAPP_NUMBER para activar el enlace directo)."}
+                  ? "Graba un video corto de la rama y comparte tu ubicación. Te responderemos con un número de ticket."
+                  : "El número de WhatsApp aún no está configurado en esta instalación."}
               </p>
             </div>
 
-            <div className="flex items-center gap-3.5 rounded-xl border border-emerald-200/80 bg-white/80 p-3 md:shrink-0">
-              <div className="rounded-lg bg-white p-1.5 shadow-xs">
+            <div className="hidden items-center gap-3.5 rounded-xl border border-emerald-200/80 bg-white p-3 md:flex md:shrink-0">
+              <div className="rounded-lg bg-white p-1.5">
                 <QRCodeSVG
                   value={hasWhatsappConfigured ? whatsappUrl : "https://guardared.cl/demo"}
-                  size={64}
+                  size={72}
                   fgColor="#0f172a"
+                  title="Código QR para abrir el chat de GuardaRed en WhatsApp"
                 />
               </div>
-              <div className="text-[11px] leading-snug text-slate-600">
+              <div className="text-xs leading-snug text-slate-600">
                 <p className="font-semibold text-slate-800">
-                  {hasWhatsappConfigured ? "Escanea para reportar" : "QR de demostración"}
+                  {hasWhatsappConfigured ? "¿Estás en el computador?" : "QR de demostración"}
                 </p>
-                <p className="text-slate-500">
-                  {hasWhatsappConfigured ? "Abre el chat de GuardaRed" : "Sin número configurado"}
+                <p>
+                  {hasWhatsappConfigured ? "Escanea con tu teléfono para abrir el chat" : "Sin número configurado"}
                 </p>
               </div>
             </div>
@@ -228,114 +229,119 @@ export default function HomePage() {
         </section>
 
         <section className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7">
+          <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-7">
             <div>
               <div className="mb-3 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-brand">
-                <Search className="h-4 w-4" />
+                <Search className="h-4 w-4" aria-hidden="true" />
               </div>
               <h2 className="text-lg font-bold text-slate-900">
                 ¿Tienes un ticket?
               </h2>
-              <p className="mt-1 text-xs text-slate-500 sm:text-sm">
+              <p className="mt-1 text-sm text-slate-600">
                 Revisa el estado de tu reporte con el número que te llegó por WhatsApp.
               </p>
 
-              <form onSubmit={handleBuscarTicket} className="mt-5 space-y-3">
+              <form onSubmit={handleBuscarTicket} noValidate className="mt-5 space-y-3">
+                <label htmlFor="ticket-id" className="sr-only">
+                  Número de ticket
+                </label>
                 <div className="relative">
-                  <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm font-medium text-slate-400">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm font-medium text-slate-500"
+                  >
                     #
                   </span>
                   <input
+                    id="ticket-id"
                     type="text"
                     inputMode="numeric"
+                    autoComplete="off"
                     value={ticketId}
                     onChange={(e) => {
                       setTicketId(e.target.value);
                       if (ticketError) setTicketError(false);
                     }}
                     placeholder="Ej: 4092"
-                    className={`w-full rounded-xl border bg-slate-50 py-3 pl-8 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none ${
-                      ticketError
-                        ? "border-riesgo-critico focus:border-riesgo-critico"
-                        : "border-slate-200 focus:border-brand"
-                    }`}
+                    aria-invalid={ticketError}
+                    aria-describedby={ticketError ? "ticket-error" : undefined}
+                    className={`${claseInput(ticketError)} pl-8`}
                   />
                 </div>
                 {ticketError && (
-                  <p className="text-xs text-riesgo-critico">
+                  <p id="ticket-error" role="alert" className="text-sm text-riesgo-critico">
                     Ingresa un número de ticket válido (solo dígitos).
                   </p>
                 )}
-                <button
-                  type="submit"
-                  className="w-full rounded-xl bg-brand py-3 text-sm font-semibold text-white transition hover:bg-brand-hover"
-                >
+                <Button type="submit" className="w-full">
                   Ver seguimiento
-                </button>
+                </Button>
               </form>
             </div>
 
-            <p className="mt-4 text-[11px] text-slate-400">
+            <p className="mt-4 text-xs text-slate-600">
               No necesitas cuenta. Solo mostramos el estado y la ubicación, nunca tus datos personales.
             </p>
           </div>
 
           <div
             id="login-card"
-            className="scroll-mt-24 flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7"
+            className="scroll-mt-20 flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-7"
           >
             <div>
-              <div className="mb-3 flex items-center justify-between">
-                <div className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-brand">
-                  <Building2 className="h-4 w-4" />
-                </div>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
-                  Sin contraseña
-                </span>
+              <div className="mb-3 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-brand">
+                <Building2 className="h-4 w-4" aria-hidden="true" />
               </div>
               <h2 className="text-lg font-bold text-slate-900">
-                Iniciar sesión
+                Acceso para equipos
               </h2>
-              <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-                Acceso para municipalidades y empresas contratistas.
+              <p className="mt-1 text-sm text-slate-600">
+                Municipalidades y empresas contratistas. Te enviamos un enlace al correo; no usamos contraseñas.
               </p>
 
               {authStep === "email" ? (
-                <form onSubmit={handleSendMagicLink} className="mt-5 space-y-3">
+                <form onSubmit={handleSendMagicLink} noValidate className="mt-5 space-y-3">
+                  <label htmlFor="login-email" className="sr-only">
+                    Correo institucional
+                  </label>
                   <input
+                    id="login-email"
                     type="email"
-                    required
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
                       if (authError) setAuthError(null);
                     }}
                     placeholder="Correo institucional"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand focus:bg-white focus:outline-none"
+                    aria-invalid={Boolean(authError)}
+                    aria-describedby={authError ? "login-error" : undefined}
+                    className={claseInput(Boolean(authError))}
                   />
                   {authError && (
-                    <p className="text-xs text-riesgo-critico">{authError}</p>
+                    <p id="login-error" role="alert" className="text-sm text-riesgo-critico">
+                      {authError}
+                    </p>
                   )}
-                  <button
-                    type="submit"
-                    disabled={authLoading}
-                    className="w-full rounded-xl bg-navy py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {authLoading
-                      ? "Enviando enlace..."
-                      : "Enviar enlace de acceso"}
-                  </button>
+                  <Button type="submit" variant="dark" disabled={authLoading} className="w-full">
+                    {authLoading ? "Enviando enlace..." : "Enviar enlace de acceso"}
+                  </Button>
                 </form>
               ) : (
-                <form onSubmit={handleVerifyOtp} className="mt-5 space-y-3">
+                <form onSubmit={handleVerifyOtp} noValidate className="mt-5 space-y-3">
                   {authMessage && (
-                    <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                    <p role="status" className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
                       {authMessage}
                     </p>
                   )}
+                  <label htmlFor="login-otp" className="sr-only">
+                    Código de 6 dígitos
+                  </label>
                   <input
+                    id="login-otp"
                     type="text"
                     inputMode="numeric"
+                    autoComplete="one-time-code"
                     maxLength={6}
                     value={otpCode}
                     onChange={(e) => {
@@ -343,18 +349,18 @@ export default function HomePage() {
                       if (authError) setAuthError(null);
                     }}
                     placeholder="Código de 6 dígitos (opcional)"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm tracking-widest text-slate-900 placeholder:tracking-normal placeholder:text-slate-400 focus:border-brand focus:bg-white focus:outline-none"
+                    aria-invalid={Boolean(authError)}
+                    aria-describedby={authError ? "login-error" : undefined}
+                    className={`${claseInput(Boolean(authError))} tracking-widest placeholder:tracking-normal`}
                   />
                   {authError && (
-                    <p className="text-xs text-riesgo-critico">{authError}</p>
+                    <p id="login-error" role="alert" className="text-sm text-riesgo-critico">
+                      {authError}
+                    </p>
                   )}
-                  <button
-                    type="submit"
-                    disabled={authLoading}
-                    className="w-full rounded-xl bg-navy py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
+                  <Button type="submit" variant="dark" disabled={authLoading} className="w-full">
                     {authLoading ? "Verificando..." : "Verificar código"}
-                  </button>
+                  </Button>
                   <button
                     type="button"
                     onClick={() => {
@@ -363,7 +369,7 @@ export default function HomePage() {
                       setAuthError(null);
                       setAuthMessage(null);
                     }}
-                    className="w-full text-xs font-medium text-slate-500 hover:text-slate-700"
+                    className="inline-flex min-h-11 w-full items-center justify-center text-sm font-medium text-slate-600 hover:text-slate-900"
                   >
                     Usar otro correo
                   </button>
@@ -371,8 +377,8 @@ export default function HomePage() {
               )}
             </div>
 
-            <p className="mt-4 text-[11px] text-slate-400">
-              Sin contraseñas. Las cuentas se crean por invitación.
+            <p className="mt-4 text-xs text-slate-600">
+              Las cuentas se crean por invitación de la municipalidad.
             </p>
           </div>
         </section>

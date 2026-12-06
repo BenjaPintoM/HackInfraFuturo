@@ -1,0 +1,346 @@
+{
+ "pairs": [
+  {
+   "label": "/cuadrilla \"GuardaRed · Cuadrilla\" 14px/700",
+   "foreground": "#ffffff",
+   "background": "#0b1320",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Inicio\" 12px/400",
+   "foreground": "#cad5e2",
+   "background": "#0b1320",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Cerrar sesión\" 12px/400",
+   "foreground": "#e2e8f0",
+   "background": "#0b1320",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Órdenes asignadas\" 12px/700",
+   "foreground": "#62748e",
+   "background": "#f4f6f9",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"En terreno\" 11px/400",
+   "foreground": "#90a1b9",
+   "background": "#f4f6f9",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Orden #\" 12px/700",
+   "foreground": "#1d293d",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Resuelto\" (pestaña) 10px/400",
+   "foreground": "#62748e",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Orden #\" activa 12px/700",
+   "foreground": "#ffffff",
+   "background": "#0057ff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Cuadrilla en camino\" activa 10px/400",
+   "foreground": "#dceafe",
+   "background": "#0057ff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"ORDEN DE TRABAJO #\" 11px/700",
+   "foreground": "#0057ff",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla dirección 18px/700",
+   "foreground": "#0f172c",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla badge \"BAJO\" 10px/700",
+   "foreground": "#ffffff",
+   "background": "#16a34a",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla descripción IA 12px/400",
+   "foreground": "#314158",
+   "background": "#f8fafc",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Foto enviada, en verificación\" 10px/700",
+   "foreground": "#7c3306",
+   "background": "#fef3c6",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Tomar foto o seleccionar imagen\" 12px/600",
+   "foreground": "#1d293d",
+   "background": "#f8fafc",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"JPEG, PNG o WebP · Máximo 10 MB\" 11px/400",
+   "foreground": "#90a1b9",
+   "background": "#f8fafc",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ticket Navbar \"Inicio\" 14px/500",
+   "foreground": "#45556c",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ticket \"Ticket #\" 24px/700",
+   "foreground": "#0f172c",
+   "background": "#ffffff",
+   "text_size": "large"
+  },
+  {
+   "label": "/ticket badge \"Riesgo crítico\" 12px/700",
+   "foreground": "#ffffff",
+   "background": "#dc2626",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ticket \"Reportado el …\" 11px/400",
+   "foreground": "#90a1b9",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ticket botón \"Ir a ticket\" 12px/600",
+   "foreground": "#314158",
+   "background": "#f1f5f9",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ticket \"Oficio de respaldo disponible\" 14px/700",
+   "foreground": "#002c22",
+   "background": "#f0fdf7",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ticket texto oficio 12px/400",
+   "foreground": "#006045",
+   "background": "#f0fdf7",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ticket \"Descargar oficio (PDF)\" 14px/600",
+   "foreground": "#ffffff",
+   "background": "#007a55",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ticket \"Después de la poda\" 11px/600",
+   "foreground": "#007a55",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ticket placeholder \"Ej. 4092\"",
+   "foreground": "#868a94",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ticket borde input \"Ej. 4092\"",
+   "foreground": "#cad5e2",
+   "background": "#ffffff",
+   "text_size": "ui"
+  },
+  {
+   "label": "/ticket/999999 \"No encontramos el ticket\" 20px/700",
+   "foreground": "#0f172c",
+   "background": "#f8fafc",
+   "text_size": "large"
+  },
+  {
+   "label": "/ticket/999999 texto de ayuda 14px/400",
+   "foreground": "#62748e",
+   "background": "#f8fafc",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ \"Ingresar\" (cabecera) 12px/500",
+   "foreground": "#e2e8f0",
+   "background": "#172234",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ \"INTELIGENCIA TERRITORIAL / CHILE\" 11px/600",
+   "foreground": "#00d492",
+   "background": "#0b1320",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ título hero 42px/700",
+   "foreground": "#ffffff",
+   "background": "#0b1320",
+   "text_size": "large"
+  },
+  {
+   "label": "/ \"PARA VECINAS Y VECINOS\" 11px/700",
+   "foreground": "#15803d",
+   "background": "#eaf6ee",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ \"Reportar un riesgo por WhatsApp\" 14px/600",
+   "foreground": "#ffffff",
+   "background": "#15803d",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ \"Envía un video y tu ubicación…\" 12px/400",
+   "foreground": "#45556c",
+   "background": "#eaf6ee",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ \"Escanea para reportar\" 11px/600",
+   "foreground": "#1d293d",
+   "background": "#fbfdfc",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ \"Abre el chat de GuardaRed\" 11px/400",
+   "foreground": "#62748e",
+   "background": "#fbfdfc",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ \"Sin contraseña\" 11px/500",
+   "foreground": "#007a55",
+   "background": "#ecfdf5",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ borde input \"Ej: 4092\"",
+   "foreground": "#e2e8f0",
+   "background": "#ffffff",
+   "text_size": "ui"
+  },
+  {
+   "label": "/ error \"Ingresa un número de ticket válido\" 12px/400",
+   "foreground": "#dc2626",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ borde input con error",
+   "foreground": "#dc2626",
+   "background": "#ffffff",
+   "text_size": "ui"
+  },
+  {
+   "label": "/dashboard \"ESPACIO DE TRABAJO\" 10px/600",
+   "foreground": "#90a1b9",
+   "background": "#0b1320",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"ENTORNO OPERATIVO\" 10px/700",
+   "foreground": "#ffb900",
+   "background": "#0f172a",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Conectado a Supabase Realtime\" 12px/400",
+   "foreground": "#cad5e2",
+   "background": "#0f172a",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"03 / MUNICIPALIDAD\" 11px/700",
+   "foreground": "#0057ff",
+   "background": "#f4f6f9",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Dashboard comunal\" 24px/700",
+   "foreground": "#0f172c",
+   "background": "#f4f6f9",
+   "text_size": "large"
+  },
+  {
+   "label": "/dashboard \"MONITOREO EN VIVO\" 11px/700",
+   "foreground": "#006045",
+   "background": "#edfcf5",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Aprobación humana antes del despacho\" 11px/400",
+   "foreground": "#24775f",
+   "background": "#edfcf5",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Priorización activa…\" 12px/700",
+   "foreground": "#7c3306",
+   "background": "#fef6e7",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Cálculo de riesgo basado en…\" 11px/400",
+   "foreground": "#aa602d",
+   "background": "#fef6e7",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Reporte recibido\" 12px/600",
+   "foreground": "#1d293d",
+   "background": "#fafbfd",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard fecha en línea de tiempo 10px/600",
+   "foreground": "#0057ff",
+   "background": "#fafbfd",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard dirección en línea de tiempo 11px/400",
+   "foreground": "#62748e",
+   "background": "#fafbfd",
+   "text_size": "normal"
+  },
+  {
+   "label": "token riesgo-medio + text-slate-950 (badge) 12px/700",
+   "foreground": "#020618",
+   "background": "#f59e0b",
+   "text_size": "normal"
+  },
+  {
+   "label": "token riesgo-bajo como fondo de botón/badge",
+   "foreground": "#ffffff",
+   "background": "#16a34a",
+   "text_size": "ui"
+  },
+  {
+   "label": "token riesgo-medio como marcador/punto sobre blanco",
+   "foreground": "#f59e0b",
+   "background": "#ffffff",
+   "text_size": "ui"
+  },
+  {
+   "label": "token riesgo-bajo como marcador/punto sobre blanco",
+   "foreground": "#16a34a",
+   "background": "#ffffff",
+   "text_size": "ui"
+  }
+ ]
+}

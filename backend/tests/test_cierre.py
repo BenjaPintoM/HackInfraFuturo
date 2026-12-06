@@ -224,7 +224,9 @@ def test_no_despejado_mantiene_estado_y_avisa_a_cuadrilla(
     )
 
     assert resultado == esperado
-    assert repo.updates == []
+    assert repo.updates == [
+        (42, {"verificacion": esperado.model_dump(mode="json")}, "despachado")
+    ]
     assert repo.tickets[42].estado == "despachado"
     assert wa.cierres == []
     assert len(wa.mensajes) == 1
@@ -258,7 +260,9 @@ def test_baja_confianza_no_cierra_y_avisa_a_jefe_como_respaldo(
     )
 
     assert resultado == esperado
-    assert repo.updates == []
+    assert repo.updates == [
+        (42, {"verificacion": esperado.model_dump(mode="json")}, "despachado")
+    ]
     assert repo.tickets[42].estado == "despachado"
     assert wa.cierres == []
     assert len(wa.mensajes) == 1

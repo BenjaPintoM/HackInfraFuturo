@@ -34,6 +34,7 @@ import {
   type RiesgoDetalle,
   type Ticket,
   type TicketPublico,
+  type VerificacionDespeje,
 } from "./contrato";
 
 // ---------------------------------------------------------------------------
@@ -140,6 +141,21 @@ function validarAnalisisVision(
     confianza: exigirNumeroEnRango(raw.confianza, 0, 1, "analisis.confianza"),
     descripcion: raw.descripcion,
     fotograma_principal: exigirIndiceFotograma(raw.fotograma_principal),
+  };
+}
+
+function validarVerificacionDespeje(
+  raw: JsonEnsanchado<VerificacionDespeje>,
+): VerificacionDespeje {
+  if (raw.descripcion.length < 1 || raw.descripcion.length > 200) {
+    throw new Error(
+      `Longitud inválida en "verificacion.descripcion": ${raw.descripcion.length} (esperado 1..200)`,
+    );
+  }
+  return {
+    despejado: raw.despejado,
+    confianza: exigirNumeroEnRango(raw.confianza, 0, 1, "verificacion.confianza"),
+    descripcion: raw.descripcion,
   };
 }
 
@@ -251,6 +267,10 @@ function validarTicket(raw: JsonEnsanchado<Ticket>): Ticket {
     created_at: raw.created_at,
     updated_at: raw.updated_at,
     closed_at: raw.closed_at ?? null,
+    verificacion:
+      raw.verificacion == null
+        ? null
+        : validarVerificacionDespeje(raw.verificacion),
   };
 }
 
@@ -272,6 +292,10 @@ function validarTicketPublico(
     oficio_url: raw.oficio_url,
     created_at: raw.created_at,
     updated_at: raw.updated_at,
+    verificacion:
+      raw.verificacion == null
+        ? null
+        : validarVerificacionDespeje(raw.verificacion),
   };
 }
 

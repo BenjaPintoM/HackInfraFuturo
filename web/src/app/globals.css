@@ -2,23 +2,51 @@
 @import "leaflet/dist/leaflet.css";
 
 @theme {
+  /* Marca */
   --color-brand: #0057ff;
   --color-brand-hover: #0044cc;
   --color-navy: #0b1220;
   --color-whatsapp: #15803d;
   --color-whatsapp-hover: #166534;
-  --color-riesgo-bajo: #16a34a;
-  --color-riesgo-medio: #f59e0b;
+  --color-whatsapp-soft: #eaf6ee;
+
+  /* Riesgo (texto blanco sobre bajo/crítico, slate-950 sobre medio: AA verificado) */
+  --color-riesgo-bajo: #15803d;
+  --color-riesgo-medio: #d97706;
   --color-riesgo-critico: #dc2626;
   --color-riesgo-pendiente: #64748b;
+
+  /* Superficies y texto */
   --color-background: #f8fafc;
   --color-surface-muted: #f4f6f9;
   --color-warning-soft: #fef6e7;
-  --color-warning-card: #fef9ec;
   --color-ink: #0f172a;
+  /* Borde de controles de formulario: ≥3:1 sobre blanco y sobre background (WCAG 1.4.11) */
+  --color-line-strong: #8792a2;
+
+  /* Escala tipográfica: único tamaño bajo text-xs */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
 }
 
 body {
   background-color: var(--color-background);
   color: var(--color-ink);
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
 }

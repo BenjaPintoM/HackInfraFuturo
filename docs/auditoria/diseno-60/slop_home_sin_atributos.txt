@@ -1,0 +1,26 @@
+============================================================
+AI SLOP DETECTION REPORT
+============================================================
+Generated: 2026-12-06T05:35:38.655423
+Threshold: 0.5
+
+AI Slop Grade: B
+
+Total patterns detected: 1
+  Above threshold: 1
+  Below threshold: 0
+
+By Category:
+  Visual Patterns: 1
+
+FINDINGS (sorted by confidence)
+------------------------------------------------------------
+
+  [0.80] ########
+  Type: visual_icons
+  Inconsistent icon styles — multiple icon libraries (lucide, ionicons); mixed outlined and filled SVG styles
+  Evidence: Detected icon sources: lucide, ionicons, outlined_svg, filled_svg
+  Fix: Standardize on a single icon set with consistent weight and style. Prefer a single library (e.g., Lucide, Phosphor) used consistently.
+
+============================================================
+FIX 1 pattern(s) at or above confidence 0.5

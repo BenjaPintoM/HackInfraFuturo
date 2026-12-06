@@ -295,7 +295,7 @@ def subir_foto_despues(
         foto_url = repo.upload_foto_despues(ticket_id, content, content_type, ext)
         updated = repo.update_ticket(
             ticket_id,
-            {"foto_despues_url": foto_url},
+            {"foto_despues_url": foto_url, "verificacion": None},
             expected_estado="despachado",
         )
     except ConcurrentStateError as exc:
