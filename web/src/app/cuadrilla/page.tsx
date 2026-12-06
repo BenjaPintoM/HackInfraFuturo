@@ -47,7 +47,7 @@ function extraerMensajeError(body: unknown, status: number): string {
             : null
         )
         .filter(Boolean);
-      if (mensajes.length > 0) return msgs.join(" · ");
+      if (msgs.length > 0) return msgs.join(" · ");
     }
   }
   return `Error ${status} al subir la foto del después`;
