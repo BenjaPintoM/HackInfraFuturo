@@ -1,14 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { Search, Building2 } from "lucide-react";
 import {
+  fetchUserRole,
   getRouteForRole,
   sendMagicLinkOrOtp,
   verifyEmailOtp,
 } from "@/lib/auth";
+import { getSupabaseClient } from "@/lib/supabase";
 
 export default function HomePage() {
   const router = useRouter();
@@ -28,6 +30,34 @@ export default function HomePage() {
     "Hola GuardaRed, quiero reportar una rama cerca del tendido eléctrico.";
 
   const hasWhatsappConfigured = Boolean(cleanWhatsappNumber);
+
+  useEffect(() => {
+    let active = true;
+    let supabase;
+    try {
+      supabase = getSupabaseClient();
+    } catch {
+      return;
+    }
+
+    async function checkExistingSession() {
+      const {
+        data: { session },
+      } = await supabase!.auth.getSession();
+      if (!active || !session?.user?.id) return;
+      const role = await fetchUserRole(session.user.id);
+      if (!active) return;
+      const target = getRouteForRole(role);
+      if (target !== "/") {
+        router.replace(target);
+      }
+    }
+
+    void checkExistingSession();
+    return () => {
+      active = false;
+    };
+  }, [router]);
   const whatsappUrl = hasWhatsappConfigured
     ? `https://wa.me/${cleanWhatsappNumber}?text=${encodeURIComponent(whatsappText)}`
     : "#";
@@ -152,17 +182,28 @@ export default function HomePage() {
                 PARA VECINAS Y VECINOS
               </p>
 
-              <a
-                href={whatsappUrl}
-                target={hasWhatsappConfigured ? "_blank" : undefined}
-                rel="noopener noreferrer"
-                className="flex w-full items-center justify-center rounded-xl bg-whatsapp px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#166534]"
-              >
-                Reportar un riesgo por WhatsApp
-              </a>
+              {hasWhatsappConfigured ? (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex w-full items-center justify-center rounded-xl bg-whatsapp px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#166534]"
+                >
+                  Reportar un riesgo por WhatsApp
+                </a>
+              ) : (
+                <div
+                  aria-disabled="true"
+                  className="flex w-full cursor-not-allowed items-center justify-center rounded-xl bg-whatsapp/60 px-6 py-3.5 text-sm font-semibold text-white"
+                >
+                  Reportar un riesgo por WhatsApp
+                </div>
+              )}
 
               <p className="text-xs text-slate-600">
-                Envía un video y tu ubicación desde WhatsApp.
+                {hasWhatsappConfigured
+                  ? "Envía un video y tu ubicación desde WhatsApp."
+                  : "Envía un video y tu ubicación desde WhatsApp (configura NEXT_PUBLIC_WHATSAPP_NUMBER para activar el enlace directo)."}
               </p>
             </div>
 
@@ -241,7 +282,7 @@ export default function HomePage() {
 
           <div
             id="login-card"
-            className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7"
+            className="scroll-mt-24 flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7"
           >
             <div>
               <div className="mb-3 flex items-center justify-between">

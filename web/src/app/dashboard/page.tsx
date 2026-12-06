@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
@@ -32,6 +33,7 @@ import {
   type Contacto,
   type TipoLinea,
 } from "@/contracts/typescript/contrato";
+import { fetchUserRole, getRouteForRole } from "@/lib/auth";
 
 const MapaComunal = dynamic(() => import("@/components/MapaComunal"), {
   ssr: false,
@@ -46,7 +48,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const USAR_DEMO_FALLBACK = process.env.NEXT_PUBLIC_DEMO_FALLBACK === "1";
 
 const COLUMNAS_DASHBOARD =
-  "id, estado, riesgo, jurisdiccion, direccion, lat, lng, foto_antes_url, foto_despues_url, analisis, clima, oficio_url, comuna_id, riesgo_detalle, empresa_id, created_at, updated_at";
+  "id, estado, riesgo, jurisdiccion, direccion, lat, lng, foto_antes_url, foto_despues_url, analisis, clima, oficio_url, comuna_id, riesgo_detalle, empresa_id, created_at, updated_at, closed_at";
 
 const ETIQUETA_CONTACTO: Record<Contacto, string> = {
   contacto: "Contacto directo",
@@ -159,6 +161,16 @@ export default function DashboardComunalPage() {
   const [modoDemoFallback, setModoDemoFallback] = useState(false);
   const [estadoRealtime, setEstadoRealtime] =
     useState<EstadoRealtime>("conectando");
+  const router = useRouter();
+  const handleCerrarSesion = async () => {
+    try {
+      const supabase = getSupabaseClient();
+      await supabase.auth.signOut();
+    } finally {
+      router.replace("/");
+    }
+  };
+  const [autorizado, setAutorizado] = useState(false);
   const [aprobandoId, setAprobandoId] = useState<number | null>(null);
   const [errorAprobar, setErrorAprobar] = useState<string | null>(null);
   const [reintentandoAnalisisId, setReintentandoAnalisisId] = useState<number | null>(null);
@@ -206,6 +218,28 @@ export default function DashboardComunalPage() {
         if (montado) setCargando(false);
         return;
       }
+
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+
+      if (!montado) return;
+
+      if (sessionError || !session?.user?.id) {
+        router.replace("/");
+        return;
+      }
+
+      const role = await fetchUserRole(session.user.id);
+      if (!montado) return;
+
+      if (role !== "admin_municipal" && role !== "inspector_municipal") {
+        router.replace(getRouteForRole(role));
+        return;
+      }
+
+      setAutorizado(true);
 
       channel = supabase
         .channel("dashboard-tickets-realtime")
@@ -297,7 +331,7 @@ export default function DashboardComunalPage() {
         }
       }
     };
-  }, []);
+  }, [router]);
 
   const handleAprobarDespacho = async (ticketId: number) => {
     setAprobandoId(ticketId);
@@ -441,6 +475,23 @@ export default function DashboardComunalPage() {
     [tickets]
   );
 
+  const tiempoPromedioResolucion = useMemo(() => {
+    const cerradosConFecha = tickets.filter(
+      (t) => t.estado === "cerrado" && t.closed_at && t.created_at
+    );
+    if (cerradosConFecha.length === 0) return "—";
+    const totalMs = cerradosConFecha.reduce((acc, t) => {
+      const inicio = new Date(t.created_at).getTime();
+      const fin = new Date(t.closed_at as string).getTime();
+      if (Number.isNaN(inicio) || Number.isNaN(fin) || fin < inicio) return acc;
+      return acc + (fin - inicio);
+    }, 0);
+    const promedioMin = Math.round(totalMs / cerradosConFecha.length / 60000);
+    if (promedioMin < 60) return `${promedioMin} min`;
+    const horas = (promedioMin / 60).toFixed(1);
+    return `${horas} h`;
+  }, [tickets]);
+
   const criticosActivos = useMemo(
     () =>
       tickets.filter((t) => t.riesgo === "critico" && t.estado !== "cerrado")
@@ -498,6 +549,18 @@ export default function DashboardComunalPage() {
         ticketDestacado.estado as (typeof PASOS_SEGUIMIENTO)[number]
       )
     : -1;
+
+  if (!autorizado && !errorCarga && !modoDemoFallback) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="min-h-screen flex items-center justify-center bg-surface-muted text-xs text-slate-500"
+      >
+        Verificando sesión municipal...
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex bg-surface-muted text-ink">
@@ -649,6 +712,15 @@ export default function DashboardComunalPage() {
               </p>
               <p className="mt-1.5 text-xs text-slate-500">Tickets cerrados</p>
             </div>
+          </section>
+
+          <section className="rounded-xl border border-slate-200/90 bg-white px-5 py-3.5 shadow-2xs flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-600">
+              Tiempo promedio de resolución
+            </span>
+            <span className="text-sm font-bold text-slate-900">
+              {cargando ? "—" : tiempoPromedioResolucion}
+            </span>
           </section>
 
           <section className="rounded-xl border border-amber-200 bg-warning-soft px-5 py-3.5">

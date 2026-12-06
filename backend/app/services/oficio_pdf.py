@@ -227,7 +227,7 @@ def _contexto_oficio(datos: DatosOficio) -> dict[str, Any]:
         f"Empresa N° {ticket.empresa_id}" if ticket.empresa_id is not None else "No asignada"
     )
     fecha_cierre = (
-        formatear_fecha_hora_chile(ticket.updated_at)
+        formatear_fecha_hora_chile(ticket.closed_at or ticket.updated_at)
         if ticket.estado == "cerrado"
         else "Pendiente"
     )

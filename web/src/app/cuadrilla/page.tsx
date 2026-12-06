@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   MapPin,
@@ -23,6 +23,7 @@ import {
   type Ticket,
   type NivelRiesgo,
 } from "@/contracts/typescript/contrato";
+import { fetchUserRole, getRouteForRole } from "@/lib/auth";
 
 type TicketPublicoCuadrilla = Omit<Ticket, "reporter_phone">;
 
@@ -66,6 +67,7 @@ export default function VistaCuadrillaPage() {
     }
   };
   const params = useParams<{ id?: string }>();
+  const [autorizado, setAutorizado] = useState(false);
   const rawOrdenId = Array.isArray(params?.id) ? params.id[0] : params?.id;
   const ordenIdDesdeRuta = rawOrdenId ? Number(rawOrdenId) : null;
   const tieneIdEnRuta = Boolean(rawOrdenId);
@@ -105,6 +107,28 @@ export default function VistaCuadrillaPage() {
         setCargando(false);
         return;
       }
+
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+
+      if (!montado) return;
+
+      if (sessionError || !session?.user?.id) {
+        router.replace("/");
+        return;
+      }
+
+      const role = await fetchUserRole(session.user.id);
+      if (!montado) return;
+
+      if (role !== "jefe_cuadrilla" && role !== "operario_poda") {
+        router.replace(getRouteForRole(role));
+        return;
+      }
+
+      setAutorizado(true);
 
       channel = supabase
         .channel("cuadrilla-ordenes-realtime")
@@ -197,7 +221,7 @@ export default function VistaCuadrillaPage() {
         }
       }
     };
-  }, [ordenIdDesdeRuta, tieneIdEnRuta]);
+  }, [ordenIdDesdeRuta, tieneIdEnRuta, router]);
 
   useEffect(() => {
     return () => {
@@ -209,6 +233,7 @@ export default function VistaCuadrillaPage() {
     () => ordenes.find((o) => o.id === ordenActivaId) ?? ordenes[0] ?? null,
     [ordenes, ordenActivaId]
   );
+
 
   const handleSeleccionarFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
@@ -338,6 +363,18 @@ export default function VistaCuadrillaPage() {
   const fotoYaEnviadaEnDespachado =
     ordenActiva?.estado === "despachado" &&
     Boolean(ordenActiva.foto_despues_url);
+
+  if (!autorizado && !errorCarga) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="min-h-screen flex items-center justify-center bg-surface-muted text-xs text-slate-500"
+      >
+        Verificando sesión de cuadrilla...
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-surface-muted text-ink">
