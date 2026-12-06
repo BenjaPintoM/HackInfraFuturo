@@ -100,7 +100,10 @@ export default function LlamadaAgenteButton({
   const nextPlayTimeRef = useRef<number>(0);
   const activeSourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
   const onEstadoChangeRef = useRef(onEstadoChange);
-  onEstadoChangeRef.current = onEstadoChange;
+
+  useEffect(() => {
+    onEstadoChangeRef.current = onEstadoChange;
+  }, [onEstadoChange]);
 
   const detenerAudioProgramado = useCallback(() => {
     activeSourcesRef.current.forEach((src) => {
