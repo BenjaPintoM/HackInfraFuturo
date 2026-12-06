@@ -8,7 +8,6 @@ import {
   ShieldCheck,
   AlertTriangle,
   RotateCcw,
-  Users,
   Play,
   Pause,
   Route,
@@ -16,7 +15,6 @@ import {
 } from "lucide-react";
 import {
   ESCENARIO_REAL,
-  HOGARES_REF_POR_PUNTO,
   PASOS_FRENTE_72H,
   PRESETS_TEMPORAL,
   formatearDecimalCl,
@@ -153,13 +151,14 @@ export function SimuladorTemporalBar({
             {rutaActiva ? "Ocultar ruta" : `Ruta óptima (${ruta.paradas.length})`}
           </button>
 
-          {/* Presets rápidos */}
+          {/* Presets rápidos: solo con el temporal activo */}
+          {escenario.activo && (
           <div
             role="group"
             aria-label="Escenarios climáticos de simulación"
             className="hidden flex-wrap items-center gap-1 sm:flex"
           >
-            {PRESETS_TEMPORAL.map((preset) => {
+            {PRESETS_TEMPORAL.filter((p) => p.activo).map((preset) => {
               const seleccionado =
                 escenario.preset === preset.id && !reproduciendo;
               return (
@@ -183,6 +182,7 @@ export function SimuladorTemporalBar({
               );
             })}
           </div>
+          )}
         </div>
       </div>
 
@@ -206,7 +206,7 @@ export function SimuladorTemporalBar({
                   className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-red-500 transition-all duration-300"
                 />
               </div>
-              <div className="flex justify-between text-[10px] font-medium text-slate-400">
+              <div className="flex justify-between text-2xs font-medium text-slate-400">
                 <span>H+0</span>
                 <span>H+24</span>
                 <span>H+48</span>
@@ -283,7 +283,7 @@ export function SimuladorTemporalBar({
           </div>
 
           {/* 3 tarjetas de impacto inmediato */}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button
               type="button"
               disabled={resumen.criticosSimulados === 0 || !onFocoNuevoCritico}
@@ -344,28 +344,6 @@ export function SimuladorTemporalBar({
               </div>
             </button>
 
-            <div
-              title={`Estimación referencial: ~${HOGARES_REF_POR_PUNTO} clientes urbanos por punto crítico neutralizado`}
-              className="flex items-start gap-2.5 rounded-xl border border-slate-700 bg-slate-800/70 px-3 py-2"
-            >
-              <Users
-                className="mt-0.5 h-4 w-4 shrink-0 text-lima"
-                aria-hidden="true"
-              />
-              <div className="min-w-0">
-                <p className="text-sm font-bold leading-tight text-white">
-                  {resumen.hogaresProtegidosEst > 0
-                    ? `~${resumen.hogaresProtegidosEst.toLocaleString("es-CL")}`
-                    : "—"}{" "}
-                  <span className="text-xs font-semibold text-slate-200">
-                    hogares (est.)
-                  </span>
-                </p>
-                <p className="mt-0.5 text-2xs text-slate-300">
-                  Ref. ~{HOGARES_REF_POR_PUNTO} clientes/tramo despejado
-                </p>
-              </div>
-            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-2xs text-slate-300">
@@ -456,7 +434,7 @@ export function SimuladorTemporalBar({
                   }`}
                 >
                   <span
-                    className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-extrabold text-white ${
+                    className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-2xs font-extrabold text-white ${
                       parada.nivelEfectivo === "critico"
                         ? "bg-riesgo-critico"
                         : parada.nivelEfectivo === "medio"

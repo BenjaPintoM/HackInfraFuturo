@@ -96,7 +96,7 @@ export function MedidorRiesgoIA({
           ) : (
             <Sparkles className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
           )}
-          IA explicable · fórmula determinista
+          Cómo se calculó el riesgo
         </span>
 
         <span
@@ -194,7 +194,7 @@ export function MedidorRiesgoIA({
             className="absolute inset-y-0 w-0.5 bg-red-700"
           />
         </div>
-        <div className="relative flex items-center justify-between text-[10px] font-semibold text-slate-600">
+        <div className="relative flex items-center justify-between text-2xs font-semibold text-slate-600">
           <span>0,00</span>
           <span style={{ position: "absolute", left: `${posUmbralMedio}%`, transform: "translateX(-50%)" }}>
             0,50 Medio

@@ -398,7 +398,8 @@ export default function MapaComunal({
 
         return (
           <Marker
-            key={t.id}
+            // Leaflet no actualiza title/alt después de crear el marcador: se recrea al cambiar.
+            key={`${t.id}-${etiqueta}`}
             position={posiciones.get(t.id) ?? [t.lat, t.lng]}
             title={etiqueta}
             alt={etiqueta}

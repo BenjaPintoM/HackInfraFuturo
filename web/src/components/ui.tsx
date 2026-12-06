@@ -41,13 +41,17 @@ export function Card({
   children,
   className = "",
   as: Tag = "div",
+  superficie = true,
   ...props
 }: React.HTMLAttributes<HTMLElement> & {
   as?: "div" | "section" | "article";
+  /** false: sin fondo, borde ni relleno (las clases de Tailwind no se pisan entre sí). */
+  superficie?: boolean;
 }) {
+  const base = superficie ? "rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs " : "";
   return (
     <Tag
-      className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs ${className}`}
+      className={`${base}${className}`}
       {...props}
     >
       {children}

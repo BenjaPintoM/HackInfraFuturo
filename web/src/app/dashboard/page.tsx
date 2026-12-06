@@ -14,7 +14,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
-  Wind,
+  Building2,
   CloudLightning,
   ScanSearch,
   LogOut,
@@ -175,11 +175,7 @@ function describirPasoFlujo(paso: EstadoTicket, ticket: Ticket): string {
         ticket.analisis?.confianza != null
           ? ` · Confianza ${Math.round(ticket.analisis.confianza * 100)}%`
           : "";
-      const vientoTxt =
-        ticket.clima?.rafaga_max_kmh != null
-          ? ` · Ráfaga ${Math.round(ticket.clima.rafaga_max_kmh)} km/h`
-          : "";
-      return `${riesgoTxt}${confianzaTxt}${vientoTxt}`;
+      return `${riesgoTxt}${confianzaTxt}`;
     }
     case "aprobado":
       return "Aprobación municipal registrada";
@@ -237,7 +233,7 @@ export default function DashboardComunalPage() {
   const [rutaActiva, setRutaActiva] = useState(false);
   const [mapaExpandido, setMapaExpandido] = useState(false);
   const [mostrarQrModal, setMostrarQrModal] = useState(false);
-  const mapaCardRef = useRef<HTMLDivElement | null>(null);
+  const botonSalaRef = useRef<HTMLButtonElement | null>(null);
 
   const handleCambioEscenario = (nuevo: EscenarioTemporal) => {
     setReproduciendoFrente(false);
@@ -266,25 +262,6 @@ export default function DashboardComunalPage() {
     setReproduciendoFrente(true);
   };
 
-  const toggleTemporalRapido = () => {
-    if (escenarioTemporal.activo) {
-      setReproduciendoFrente(false);
-      setPasoFrenteIdx(null);
-      setEscenarioTemporal(ESCENARIO_REAL);
-      return;
-    }
-    const paso0 = PASOS_FRENTE_72H[0];
-    setPasoFrenteIdx(0);
-    setEscenarioTemporal({
-      activo: true,
-      preset: "personalizado",
-      rafagaKmh: paso0.rafagaKmh,
-      lluviaMm: paso0.lluviaMm,
-    });
-    setReproduciendoFrente(true);
-    mapaCardRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  };
-
   useEffect(() => {
     if (!reproduciendoFrente) return;
     const actual = pasoFrenteIdx ?? 0;
@@ -309,13 +286,19 @@ export default function DashboardComunalPage() {
 
   useEffect(() => {
     if (!mapaExpandido) return;
+    const boton = botonSalaRef.current;
+    boton?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !mostrarQrModal) {
         setMapaExpandido(false);
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      // Al cerrar, el foco vuelve al mismo botón (ahora "Sala de Crisis").
+      requestAnimationFrame(() => boton?.focus());
+    };
   }, [mapaExpandido, mostrarQrModal]);
 
   const seleccionar = (t: Ticket, enfocar: boolean) => {
@@ -808,25 +791,6 @@ export default function DashboardComunalPage() {
               <LayoutGrid className="h-4 w-4" aria-hidden="true" />
               Vista comunal
             </span>
-            {ticketDestacado && (
-              <>
-                <Link
-                  href={`/ticket/${ticketDestacado.id}`}
-                  className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-slate-300 transition hover:bg-slate-800 hover:text-white"
-                >
-                  <FileText className="h-4 w-4" aria-hidden="true" />
-                  Página pública del #{ticketDestacado.id}
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => setMostrarQrModal(true)}
-                  className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-slate-300 transition hover:bg-slate-800 hover:text-white"
-                >
-                  <QrCode className="h-4 w-4 text-lima" aria-hidden="true" />
-                  QR en vivo del #{ticketDestacado.id}
-                </button>
-              </>
-            )}
           </nav>
 
           <div className="mt-auto space-y-3 pt-8">
@@ -866,21 +830,6 @@ export default function DashboardComunalPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                aria-pressed={escenarioTemporal.activo}
-                onClick={toggleTemporalRapido}
-                className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-semibold transition ${
-                  escenarioTemporal.activo
-                    ? "border-red-600 bg-riesgo-critico text-white shadow-xs hover:bg-red-700"
-                    : "border-navy bg-navy text-white shadow-xs hover:bg-slate-800"
-                }`}
-              >
-                <CloudLightning className="h-3.5 w-3.5" aria-hidden="true" />
-                {escenarioTemporal.activo
-                  ? `Temporal ${escenarioTemporal.rafagaKmh} km/h · Salir`
-                  : "Simular temporal"}
-              </button>
               <span
                 role="status"
                 className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${badgeHeader.clase}`}
@@ -949,7 +898,6 @@ export default function DashboardComunalPage() {
               )}
 
               <div
-                ref={mapaCardRef}
                 className={
                   mapaExpandido
                     ? "fixed inset-3 z-40 flex flex-col overflow-hidden rounded-2xl border border-slate-700 bg-navy p-4 text-white shadow-2xl sm:inset-5"
@@ -959,10 +907,10 @@ export default function DashboardComunalPage() {
                 <Card
                   as="section"
                   aria-labelledby="titulo-mapa"
+                  superficie={!mapaExpandido}
+                  {...(mapaExpandido ? { role: "dialog", "aria-modal": true } : {})}
                   className={
-                    mapaExpandido
-                      ? "flex h-full flex-col gap-3 border-0 bg-transparent p-0 text-white shadow-none"
-                      : "space-y-3"
+                    mapaExpandido ? "flex h-full flex-col gap-3 text-white" : "space-y-3"
                   }
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1001,6 +949,7 @@ export default function DashboardComunalPage() {
                         Ver todos
                       </button>
                       <button
+                        ref={botonSalaRef}
                         type="button"
                         aria-pressed={mapaExpandido}
                         onClick={() => setMapaExpandido((v) => !v)}
@@ -1076,29 +1025,6 @@ export default function DashboardComunalPage() {
                       ruta={rutaPreventiva}
                       expandido={mapaExpandido}
                     />
-                    {escenarioTemporal.activo && (
-                      <div
-                        aria-live="polite"
-                        className="pointer-events-none absolute top-3 right-3 z-[400] inline-flex items-center gap-1.5 rounded-full bg-navy/90 px-3 py-1 text-2xs font-bold tracking-wide text-white shadow-md ring-1 ring-red-400/50 backdrop-blur-xs"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`h-2 w-2 rounded-full ${
-                            reproduciendoFrente
-                              ? "animate-pulse bg-amber-400"
-                              : "bg-red-400"
-                          }`}
-                        />
-                        RADAR TEMPORAL · {escenarioTemporal.rafagaKmh} km/h ·{" "}
-                        {escenarioTemporal.lluviaMm} mm
-                      </div>
-                    )}
-                    {rutaActiva && rutaPreventiva.paradas.length >= 2 && (
-                      <div className="pointer-events-none absolute bottom-3 left-3 z-[400] inline-flex items-center gap-1.5 rounded-full bg-navy/90 px-3 py-1 text-2xs font-bold text-sky-200 shadow-md ring-1 ring-sky-400/50 backdrop-blur-xs">
-                        RUTA ÓPTIMA · {rutaPreventiva.paradas.length} paradas ·{" "}
-                        {rutaPreventiva.distanciaTotalKm.toFixed(1).replace(".", ",")} km
-                      </div>
-                    )}
                   </div>
 
                   <ul
@@ -1129,7 +1055,7 @@ export default function DashboardComunalPage() {
                       >
                         <span
                           aria-hidden="true"
-                          className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-600 text-[9px] font-bold text-white ring-1 ring-emerald-900/30"
+                          className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-600 text-2xs font-bold text-white ring-1 ring-emerald-900/30"
                         >
                           ✓
                         </span>
@@ -1478,20 +1404,15 @@ export default function DashboardComunalPage() {
                       </div>
                       <div className="space-y-0.5">
                         <dt className="flex items-center gap-1 text-xs font-semibold text-slate-600">
-                          <Wind className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
-                          Pronóstico 72 h
+                          <Building2 className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+                          Responsable
                         </dt>
                         <dd className="font-semibold text-slate-900">
-                          {ticketDestacado.clima?.rafaga_max_kmh != null
-                            ? `Ráfaga ${Math.round(ticketDestacado.clima.rafaga_max_kmh)} km/h`
-                            : "—"}
-                        </dd>
-                        <dd className="text-xs text-slate-600">
                           {ticketDestacado.jurisdiccion === "municipal"
-                            ? "Le toca al municipio"
+                            ? "Municipio"
                             : ticketDestacado.jurisdiccion === "electrica"
-                            ? "Le toca a la eléctrica"
-                            : "Responsable por definir"}
+                            ? "Empresa eléctrica"
+                            : "Por definir"}
                         </dd>
                       </div>
                     </dl>
@@ -1502,13 +1423,7 @@ export default function DashboardComunalPage() {
                       </p>
                     )}
 
-                    <div
-                      className={
-                        ticketDestacado.oficio_url
-                          ? "grid grid-cols-1 gap-2 sm:grid-cols-2"
-                          : ""
-                      }
-                    >
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {ticketDestacado.oficio_url && (
                         <a
                           href={ticketDestacado.oficio_url}
@@ -1528,6 +1443,16 @@ export default function DashboardComunalPage() {
                         <QrCode className="h-4 w-4 text-brand" aria-hidden="true" />
                         QR en vivo
                       </Button>
+                      <Link
+                        href={`/ticket/${ticketDestacado.id}`}
+                        className={clasesBoton(
+                          "secondary",
+                          ticketDestacado.oficio_url ? "w-full sm:col-span-2" : "w-full"
+                        )}
+                      >
+                        <FileText className="h-4 w-4 text-brand" aria-hidden="true" />
+                        Página pública
+                      </Link>
                     </div>
 
                     {(ticketDestacado.estado === "aprobado" ||
