@@ -4,12 +4,22 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { Search, Building2 } from "lucide-react";
+import {
+  getRouteForRole,
+  sendMagicLinkOrOtp,
+  verifyEmailOtp,
+} from "@/lib/auth";
 
 export default function HomePage() {
   const router = useRouter();
   const [ticketId, setTicketId] = useState("");
   const [ticketError, setTicketError] = useState(false);
   const [email, setEmail] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [authStep, setAuthStep] = useState<"email" | "sent">("email");
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authMessage, setAuthMessage] = useState<string | null>(null);
 
   const rawWhatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "";
   const cleanWhatsappNumber = rawWhatsappNumber.replace(/\D/g, "");
@@ -36,6 +46,66 @@ export default function HomePage() {
   const scrollToLogin = () => {
     const el = document.getElementById("login-card");
     el?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  const handleSendMagicLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
+      setAuthError("Ingresa un correo electrónico válido.");
+      return;
+    }
+
+    setAuthLoading(true);
+    setAuthError(null);
+    setAuthMessage(null);
+    try {
+      await sendMagicLinkOrOtp(cleanEmail);
+      setAuthStep("sent");
+      setAuthMessage(
+        "Enviamos un enlace y código de acceso a tu correo. Haz clic en el enlace o ingresa el código de 6 dígitos.",
+      );
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : "";
+      if (raw.toLowerCase().includes("signups not allowed")) {
+        setAuthError(
+          "Este correo no tiene una cuenta institucional invitada.",
+        );
+      } else if (raw.toLowerCase().includes("rate limit")) {
+        setAuthError(
+          "Se alcanzó el límite temporal de envíos. Usa el código/enlace de respaldo o intenta en unos minutos.",
+        );
+      } else {
+        setAuthError(
+          raw || "No pudimos enviar el enlace de acceso. Intenta nuevamente.",
+        );
+      }
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanCode = otpCode.trim();
+    if (!/^\d{6}$/.test(cleanCode)) {
+      setAuthError("Ingresa el código numérico de 6 dígitos.");
+      return;
+    }
+
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      const role = await verifyEmailOtp(email, cleanCode);
+      router.push(getRouteForRole(role));
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : "";
+      setAuthError(
+        raw || "Código inválido o expirado. Solicita un nuevo acceso.",
+      );
+    } finally {
+      setAuthLoading(false);
+    }
   };
 
   return (
@@ -172,8 +242,8 @@ export default function HomePage() {
                 <div className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-brand">
                   <Building2 className="h-4 w-4" />
                 </div>
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
-                  Próximamente
+                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                  Sin contraseña
                 </span>
               </div>
               <h2 className="text-lg font-bold text-slate-900">
@@ -183,23 +253,75 @@ export default function HomePage() {
                 Acceso para municipalidades y empresas contratistas.
               </p>
 
-              <div className="mt-5 space-y-3">
-                <input
-                  type="email"
-                  disabled
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Correo electrónico"
-                  className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-400 placeholder:text-slate-400"
-                />
-                <button
-                  type="button"
-                  disabled
-                  className="w-full cursor-not-allowed rounded-xl bg-slate-300 py-3 text-sm font-semibold text-slate-600"
-                >
-                  Próximamente (en integración)
-                </button>
-              </div>
+              {authStep === "email" ? (
+                <form onSubmit={handleSendMagicLink} className="mt-5 space-y-3">
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (authError) setAuthError(null);
+                    }}
+                    placeholder="Correo institucional"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand focus:bg-white focus:outline-none"
+                  />
+                  {authError && (
+                    <p className="text-xs text-riesgo-critico">{authError}</p>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={authLoading}
+                    className="w-full rounded-xl bg-navy py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {authLoading
+                      ? "Enviando enlace..."
+                      : "Enviar enlace de acceso"}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleVerifyOtp} className="mt-5 space-y-3">
+                  {authMessage && (
+                    <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                      {authMessage}
+                    </p>
+                  )}
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={otpCode}
+                    onChange={(e) => {
+                      setOtpCode(e.target.value.replace(/\D/g, ""));
+                      if (authError) setAuthError(null);
+                    }}
+                    placeholder="Código de 6 dígitos (opcional)"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm tracking-widest text-slate-900 placeholder:tracking-normal placeholder:text-slate-400 focus:border-brand focus:bg-white focus:outline-none"
+                  />
+                  {authError && (
+                    <p className="text-xs text-riesgo-critico">{authError}</p>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={authLoading}
+                    className="w-full rounded-xl bg-navy py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {authLoading ? "Verificando..." : "Verificar código"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthStep("email");
+                      setOtpCode("");
+                      setAuthError(null);
+                      setAuthMessage(null);
+                    }}
+                    className="w-full text-xs font-medium text-slate-500 hover:text-slate-700"
+                  >
+                    Usar otro correo
+                  </button>
+                </form>
+              )}
             </div>
 
             <p className="mt-4 text-[11px] text-slate-400">
