@@ -38,3 +38,16 @@ Pipeline de IA con un video local (sin Supabase): `python -m app.ia video.mp4 <l
 | `GEMINI_API_KEY`, `GEMINI_VISION_MODEL` | Respaldo (`gemini-3.5-flash-lite`, endpoint compatible con OpenAI) |
 
 Ambos reciben el mismo prompt y el mismo JSON Schema del contrato. Si todos fallan, el ticket solo se descarta cuando **todos** devolvieron salidas inválidas. Ante falta de saldo, una key inválida o un servicio caído, se queda en `recibido`.
+
+## Respaldo de inicio de sesión (sin SMTP)
+
+Si Supabase alcanza el límite de envíos de correo durante la demo, genera un enlace o código OTP directo con `ADMIN_SECRET`:
+
+```bash
+curl -X POST http://localhost:8000/api/auth/magic-link \
+  -H "Content-Type: application/json" \
+  -H "X-Admin-Secret: <TU_ADMIN_SECRET>" \
+  -d '{"email": "muni@guardared.demo"}'
+```
+
+Abre el `action_link` devuelto en el navegador (redirige a `/auth/callback` y luego según el rol) o ingresa el `email_otp` en la tarjeta *Iniciar sesión* de la home.
