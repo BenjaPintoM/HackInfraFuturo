@@ -18,13 +18,14 @@ const FONDO_ICONO: Record<InsigniaCodigo, string> = {
 type Props = {
   codigo: InsigniaCodigo;
   nombre: string;
-  /** Texto bajo el nombre cuando está bloqueada o tiene progreso (ej. "0 de 3 podas"). */
+  /** Texto bajo el nombre (ej. "0 de 3 podas"). Si falta, se muestra el estado. */
   detalle?: string;
   desbloqueada: boolean;
 };
 
 export default function InsigniaCard({ codigo, nombre, detalle, desbloqueada }: Props) {
   const Icono = ICONOS[codigo];
+  const texto = detalle ?? (desbloqueada ? "Desbloqueada" : "Bloqueada");
   return (
     <div
       className={`rounded-xl border border-slate-200 bg-white p-3 ${
@@ -39,12 +40,8 @@ export default function InsigniaCard({ codigo, nombre, detalle, desbloqueada }: 
         <Icono className="h-5 w-5" aria-hidden="true" />
       </span>
       <p className="mt-3 text-sm font-bold text-ink">{nombre}</p>
-      <p
-        className={`mt-0.5 text-xs ${
-          desbloqueada ? "text-green-800" : "text-slate-500"
-        }`}
-      >
-        {desbloqueada ? "Desbloqueada" : (detalle ?? "Bloqueada")}
+      <p className={`mt-0.5 text-xs ${desbloqueada ? "text-green-800" : "text-slate-500"}`}>
+        {texto}
       </p>
     </div>
   );
