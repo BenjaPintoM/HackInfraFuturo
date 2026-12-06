@@ -1,14 +1,60 @@
-# Configuración del agente de voz en ElevenLabs (#11 y #16)
+# Agente de voz ElevenLabs (0 Twilio — modo WebSocket en `/web`)
 
-Guía rápida para dejar operativo el agente saliente de **GuardaRed** en ElevenLabs conectado a Twilio y al backend en FastAPI.
+Guía operativa del agente **`GuardaRed Despacho`** y **pasos exactos para el equipo al integrar la demo** sin usar Twilio.
 
-## 1. Crear el agente en ElevenLabs
+## Arquitectura (0 Twilio)
 
-En [elevenlabs.io](https://elevenlabs.io) → **Conversational AI → Agents → Create Agent (Blank)**:
+1. La municipalidad hace clic en **"Aprobar despacho"** en `/dashboard` (`POST /api/tickets/{id}/aprobar`).
+2. Para tickets en estado `aprobado`, el dashboard muestra el botón **"Llamar a cuadrilla (Voz IA)"**.
+3. El botón llama a `POST /api/tickets/{id}/voz-sesion`, que pide un *signed URL* WebSocket a ElevenLabs (`GET /v1/convai/conversation/get-signed-url`) y devuelve las `dynamic_variables` reales del ticket.
+4. El navegador abre la conversación de voz bidireccional (micrófono/parlante) directo en la app.
+5. Cuando el jefe de cuadrilla dice **"Sí, acepto"**, el agente ejecuta la webhook tool `aceptar_orden` (`POST https://<TUNEL>/api/tickets/{ticket_id}/aceptar-orden`), el ticket pasa a `despachado` en Supabase (actualizándose en vivo por Realtime) y **Meta WhatsApp Cloud API** envía la orden con la ruta de Google Maps a la cuadrilla.
 
-- **Nombre:** `GuardaRed Despacho`
-- **Idioma:** Español (`es`)
-- **Voz:** elegir una voz en español latinoamericano clara y natural (ej. *Valentina*, *Mateo* o similar).
+---
+
+## Pasos que debe hacer quien levanta el backend en la demo (Sebastián / equipo)
+
+### 1. Variables de entorno en `.env` (raíz del repo)
+No se necesita **ninguna** variable de Twilio. Solo agregar estas 4:
+
+```env
+ELEVENLABS_API_KEY=sk_...                     # Clave con permiso ElevenAgents: Write
+ELEVENLABS_AGENT_ID=agent_2501m94k7400f6xa0rnajjhd4atj
+JEFE_CUADRILLA_EMPRESA_ID=1
+TOOL_SECRET=<mismo secreto configurado en X-Tool-Secret en ElevenLabs>
+```
+
+Y en `web/.env.local`:
+```env
+NEXT_PUBLIC_API_URL=http://localhost:8000    # o la URL pública del túnel si /web corre en Vercel
+```
+
+### 2. Actualizar la URL del túnel en la herramienta `aceptar_orden` de ElevenLabs
+Cada vez que se reinicie `scripts/tunel.sh` (porque `trycloudflare.com` cambia de subdominio):
+
+1. Copia la nueva URL que imprime `scripts/tunel.sh` (ej. `https://nuevo-tunel.trycloudflare.com`).
+2. Entra a ElevenLabs → **Agentes → GuardaRed Despacho → Herramientas → `aceptar_orden`**.
+3. Actualiza el campo **URL** a:
+   ```text
+   https://nuevo-tunel.trycloudflare.com/api/tickets/{ticket_id}/aceptar-orden
+   ```
+4. Guarda la herramienta y el agente.
+
+*(Nota: `X-Tool-Secret` en los encabezados de la herramienta debe coincidir exactamente con `TOOL_SECRET` en `.env`.)*
+
+### 3. Verificación rápida antes de presentar (30 segundos)
+1. En `/dashboard`, selecciona un ticket en estado `analizado` y haz clic en **"Aprobar despacho"**.
+2. Haz clic en **"Llamar a cuadrilla (Voz IA)"** (acepta permiso de micrófono en el navegador).
+3. El agente saludará indicando dirección, riesgo y número de ticket; responde **"Sí, acepto la orden"**.
+4. Verifica que:
+   - El ticket cambia automáticamente a **`despachado`** en el dashboard (Supabase Realtime).
+   - La cuadrilla recibe el WhatsApp de **Meta Cloud API** con el link de Google Maps y el link a `/cuadrilla/{id}`.
+
+---
+
+## Referencia de configuración del agente en ElevenLabs
+
+- **Nombre:** `GuardaRed Despacho` · **Idioma:** Español (`es`)
 - **First Message:**
 
 ```text
@@ -40,51 +86,8 @@ Reglas de conversación:
 6. Nunca inventes direcciones ni datos que no estén en el contexto.
 ```
 
-## 2. Configurar la herramienta (Webhook Tool) `aceptar_orden`
-
-En el agente → **Tools → Add Tool → Webhook**:
-
-- **Name:** `aceptar_orden`
-- **Description:** `Registra en el backend de GuardaRed si el jefe de cuadrilla acepta o rechaza la orden de trabajo.`
-- **Method:** `POST`
-- **URL:** `https://<TU-TUNEL-PUBLICO>/api/tickets/{ticket_id}/aceptar-orden`
-- **Headers:**
-  - `Content-Type`: `application/json`
-  - `X-Tool-Secret`: `<el mismo valor que pusiste en TOOL_SECRET en .env>`
-- **Path parameters:**
-  - `ticket_id` (string, required): `Número de ticket recibido en la variable dinámica {{ticket_id}}.`
-- **Body parameters (JSON):**
-  - `aceptado` (boolean, required): `true si el jefe acepta la orden, false si la rechaza.`
-  - `empresa_id` (integer, required): `ID numérico de la empresa asignada ({{empresa_id}}).`
-
-## 3. Conectar el número de Twilio en ElevenLabs
-
-1. En ElevenLabs → **Phone Numbers → Import Phone Number (Twilio)**.
-2. Ingresa tu número de Twilio con capacidad de voz (`+1...` o `+56...`), `TWILIO_ACCOUNT_SID` y `TWILIO_AUTH_TOKEN`.
-3. Asigna el agente `GuardaRed Despacho` a ese número.
-4. Copia el **Phone Number ID** (`phnum_...`) y el **Agent ID** (`agent_...`).
-
-*(Nota: si usas cuenta Trial de Twilio, agrega el teléfono del jefe de cuadrilla en Twilio → **Verified Caller IDs**).*
-
-## 4. Variables en `.env`
-
-```env
-ELEVENLABS_API_KEY=sk_...
-ELEVENLABS_AGENT_ID=agent_...
-ELEVENLABS_AGENT_PHONE_NUMBER_ID=phnum_...
-JEFE_CUADRILLA_PHONE=+569XXXXXXXX
-JEFE_CUADRILLA_EMPRESA_ID=1
-TOOL_SECRET=secreto-compartido-demo
-```
-
-## 5. Prueba rápida
-
-Con FastAPI corriendo y expuesto por el túnel público:
-
-```bash
-# 1) Aprobar un ticket en estado 'analizado' (dispara la llamada automáticamente)
-curl -X POST http://localhost:8000/api/tickets/1/aprobar
-
-# 2) Reintentar llamada manualmente para un ticket en estado 'aprobado'
-curl -X POST http://localhost:8000/api/tickets/1/llamar
-```
+- **Webhook Tool `aceptar_orden`:**
+  - `POST https://<TUNEL>/api/tickets/{ticket_id}/aceptar-orden`
+  - Headers: `Content-Type: application/json`, `X-Tool-Secret: <TOOL_SECRET>`
+  - Path param: `ticket_id` (`string`, requerido, Variable dinámica `ticket_id`)
+  - Body params: `aceptado` (`boolean`, requerido, LLM Prompt) y `empresa_id` (`integer`, requerido, Variable dinámica `empresa_id`)

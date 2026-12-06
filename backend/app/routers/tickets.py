@@ -9,7 +9,12 @@ from pydantic import BaseModel, Field
 
 from app.contrato import Ticket, TicketPublico, TransicionInvalida, validar_transicion
 from app.services.cierre import verificar_y_cerrar
-from app.services.elevenlabs import VoiceDispatcher, get_voice_dispatcher
+from app.services.elevenlabs import (
+    ElevenLabsAPIError,
+    ElevenLabsConfigError,
+    VoiceDispatcher,
+    get_voice_dispatcher,
+)
 from app.services.ingesta_whatsapp import analizar_ticket, obtener_media_id_ticket
 from app.services.oficio import ErrorOficio, OficioNoEmitible, emitir_oficio
 from app.services.reportes import ReportesRepo, get_reportes_repo
@@ -134,6 +139,32 @@ def reintentar_llamada_despacho(
         )
     result = voice.disparar_llamada_despacho(ticket)
     return {"ticket_id": ticket.id, **result}
+
+
+@router.post("/{ticket_id}/voz-sesion")
+def crear_sesion_voz_web(
+    ticket_id: int,
+    _usuario: Usuario | None = Depends(requiere("admin_municipal", "inspector_municipal")),
+    repo: TicketRepository = Depends(get_ticket_repo),
+    voice: VoiceDispatcher = Depends(get_voice_dispatcher),
+) -> dict[str, object]:
+    """Entrega un signed URL de ElevenLabs + variables dinámicas para llamar desde /web (0 Twilio)."""
+    ticket = _get_ticket_or_404(repo, ticket_id)
+    if ticket.estado != "aprobado":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Solo se puede iniciar la llamada de voz en estado 'aprobado' "
+                f"(estado actual: '{ticket.estado}')."
+            ),
+        )
+    try:
+        sesion = voice.obtener_sesion_web(ticket)
+    except ElevenLabsConfigError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    except ElevenLabsAPIError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+    return {"ticket_id": ticket.id, **sesion}
 
 
 @router.post("/{ticket_id}/aceptar-orden", response_model=Ticket)
