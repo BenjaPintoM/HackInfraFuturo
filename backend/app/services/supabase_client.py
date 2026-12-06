@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any, Protocol
 
 import httpx
+from fastapi import HTTPException, status
 
 from app.config import settings
-from app.contrato import Ticket
+from app.contrato import EstadoTicket, Ticket
 
 
 class SupabaseConfigError(RuntimeError):
@@ -18,10 +20,19 @@ class SupabaseAPIError(RuntimeError):
     """Error al comunicarse con PostgREST o Storage de Supabase."""
 
 
+class ConcurrentStateError(RuntimeError):
+    """El estado del ticket cambió concurrentemente antes de aplicar el PATCH."""
+
+
 class TicketRepository(Protocol):
     def get_ticket(self, ticket_id: int) -> Ticket | None: ...
 
-    def update_ticket(self, ticket_id: int, fields: dict[str, Any]) -> Ticket: ...
+    def update_ticket(
+        self,
+        ticket_id: int,
+        fields: dict[str, Any],
+        expected_estado: EstadoTicket | None = None,
+    ) -> Ticket: ...
 
     def upload_foto_despues(
         self,
@@ -75,8 +86,17 @@ class SupabaseTicketRepository:
             return None
         return Ticket.model_validate(rows[0])
 
-    def update_ticket(self, ticket_id: int, fields: dict[str, Any]) -> Ticket:
+    def update_ticket(
+        self,
+        ticket_id: int,
+        fields: dict[str, Any],
+        expected_estado: EstadoTicket | None = None,
+    ) -> Ticket:
         url = f"{self.base_url}/rest/v1/tickets"
+        params: dict[str, str] = {"id": f"eq.{ticket_id}"}
+        if expected_estado is not None:
+            params["estado"] = f"eq.{expected_estado}"
+
         headers = {
             **self._headers,
             "Content-Type": "application/json",
@@ -85,7 +105,7 @@ class SupabaseTicketRepository:
         try:
             resp = httpx.patch(
                 url,
-                params={"id": f"eq.{ticket_id}"},
+                params=params,
                 json=fields,
                 headers=headers,
                 timeout=self.timeout,
@@ -96,6 +116,10 @@ class SupabaseTicketRepository:
 
         rows = resp.json()
         if not rows:
+            if expected_estado is not None:
+                raise ConcurrentStateError(
+                    f"El ticket #{ticket_id} ya no está en estado '{expected_estado}'."
+                )
             raise SupabaseAPIError(f"Ticket #{ticket_id} no encontrado al actualizar.")
         return Ticket.model_validate(rows[0])
 
@@ -126,8 +150,15 @@ class SupabaseTicketRepository:
                 f"Error subiendo foto del después para ticket #{ticket_id}: {exc}"
             ) from exc
 
-        return f"{self.base_url}/storage/v1/object/public/{self.bucket}/{object_path}"
+        version = int(time.time())
+        return f"{self.base_url}/storage/v1/object/public/{self.bucket}/{object_path}?v={version}"
 
 
 def get_ticket_repo() -> TicketRepository:
-    return SupabaseTicketRepository()
+    try:
+        return SupabaseTicketRepository()
+    except SupabaseConfigError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
