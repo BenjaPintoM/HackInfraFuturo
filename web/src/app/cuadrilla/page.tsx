@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -47,7 +47,7 @@ function extraerMensajeError(body: unknown, status: number): string {
             : null
         )
         .filter(Boolean);
-      if (msgs.length > 0) return msgs.join(" · ");
+      if (mensajes.length > 0) return msgs.join(" · ");
     }
   }
   return `Error ${status} al subir la foto del después`;
@@ -57,13 +57,17 @@ export default function VistaCuadrillaPage() {
   const params = useParams<{ id?: string }>();
   const rawOrdenId = Array.isArray(params?.id) ? params.id[0] : params?.id;
   const ordenIdDesdeRuta = rawOrdenId ? Number(rawOrdenId) : null;
+  const tieneIdEnRuta = Boolean(rawOrdenId);
 
   // TODO(#18): Filtrar por empresa_id del perfil autenticado cuando exista sesión/RLS
   const [ordenes, setOrdenes] = useState<TicketPublicoCuadrilla[]>([]);
   const [ordenActivaId, setOrdenActivaId] = useState<number | null>(null);
+  const [ordenSolicitadaNoDisponible, setOrdenSolicitadaNoDisponible] =
+    useState(false);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
 
+  const formRef = useRef<HTMLFormElement | null>(null);
   const [archivoFoto, setArchivoFoto] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [enviandoCierre, setEnviandoCierre] = useState(false);
@@ -147,10 +151,20 @@ export default function VistaCuadrillaPage() {
       const lista = (data ?? []) as unknown as TicketPublicoCuadrilla[];
       setOrdenes(lista);
 
-      const ordenSolicitada =
-        ordenIdDesdeRuta && Number.isInteger(ordenIdDesdeRuta)
-          ? lista.find((t) => t.id === ordenIdDesdeRuta)
-          : undefined;
+      const idValidoEnRuta =
+        ordenIdDesdeRuta !== null &&
+        Number.isInteger(ordenIdDesdeRuta) &&
+        ordenIdDesdeRuta > 0;
+      const ordenSolicitada = idValidoEnRuta
+        ? lista.find((t) => t.id === ordenIdDesdeRuta)
+        : undefined;
+
+      if (tieneIdEnRuta && !ordenSolicitada) {
+        setOrdenSolicitadaNoDisponible(true);
+      } else {
+        setOrdenSolicitadaNoDisponible(false);
+      }
+
       const primeraPendiente = lista.find((t) => t.estado === "despachado");
       setOrdenActivaId(
         ordenSolicitada?.id ?? primeraPendiente?.id ?? lista[0]?.id ?? null
@@ -170,7 +184,7 @@ export default function VistaCuadrillaPage() {
         }
       }
     };
-  }, [ordenIdDesdeRuta]);
+  }, [ordenIdDesdeRuta, tieneIdEnRuta]);
 
   useEffect(() => {
     return () => {
@@ -230,6 +244,7 @@ export default function VistaCuadrillaPage() {
       setArchivoFoto(null);
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewUrl(null);
+      formRef.current?.reset();
       setMensajeExito("Foto recibida. Pendiente de verificación.");
     } catch (err) {
       setErrorCierre(
@@ -286,6 +301,25 @@ export default function VistaCuadrillaPage() {
           </div>
         )}
 
+        {!cargando && ordenSolicitadaNoDisponible && (
+          <div
+            role="status"
+            className="flex items-start justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950"
+          >
+            <span>
+              La orden #{rawOrdenId} no está disponible para cuadrilla en su
+              estado actual.
+            </span>
+            <button
+              type="button"
+              onClick={() => setOrdenSolicitadaNoDisponible(false)}
+              className="shrink-0 font-semibold underline"
+            >
+              Ocultar
+            </button>
+          </div>
+        )}
+
         <section aria-label="Órdenes asignadas" className="space-y-2">
           <div className="flex items-center justify-between">
             <h1 className="text-xs font-bold tracking-wider text-slate-500 uppercase">
@@ -323,6 +357,7 @@ export default function VistaCuadrillaPage() {
                     aria-pressed={activa}
                     onClick={() => {
                       setOrdenActivaId(o.id);
+                      setOrdenSolicitadaNoDisponible(false);
                       setErrorCierre(null);
                       setMensajeExito(null);
                     }}
@@ -460,6 +495,7 @@ export default function VistaCuadrillaPage() {
 
             {ordenActiva.estado === "despachado" && (
               <form
+                ref={formRef}
                 onSubmit={handleSubirFotoDespues}
                 className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4"
               >
@@ -498,11 +534,11 @@ export default function VistaCuadrillaPage() {
                       : "Tomar foto o seleccionar imagen"}
                   </span>
                   <span className="mt-0.5 text-[11px] text-slate-400">
-                    JPG, PNG o WebP · Máximo 10 MB
+                    JPEG, PNG o WebP · Máximo 10 MB
                   </span>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     capture="environment"
                     onChange={handleSeleccionarFoto}
                     className="sr-only"
