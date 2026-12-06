@@ -15,6 +15,9 @@ from app.contrato import Ticket
 from app.main import app
 from app.services.elevenlabs import (
     ELEVENLABS_OUTBOUND_URL,
+    ELEVENLABS_SIGNED_URL,
+    ElevenLabsAPIError,
+    ElevenLabsConfigError,
     ElevenLabsVoiceService,
     build_dynamic_variables,
     get_voice_dispatcher,
@@ -41,6 +44,13 @@ class FakeVoiceDispatcher:
     ) -> dict[str, Any]:
         self.calls.append((ticket.id, to_number))
         return {"triggered": True, "response": {"conversation_id": "conv_demo_123"}}
+
+    def obtener_sesion_web(self, ticket: Ticket) -> dict[str, Any]:
+        return {
+            "signed_url": "wss://api.elevenlabs.io/v1/convai/conversation?agent_id=agent_123&sig=xyz",
+            "agent_id": "agent_123",
+            "dynamic_variables": build_dynamic_variables(ticket),
+        }
 
 
 def test_build_dynamic_variables_con_ticket_critico(monkeypatch: pytest.MonkeyPatch):
@@ -184,5 +194,87 @@ def test_reintentar_llamada_solo_en_aprobado(monkeypatch: pytest.MonkeyPatch):
         assert resp.status_code == 200
         assert resp.json()["triggered"] is True
         assert len(voice.calls) == 2
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_obtener_sesion_web_ok(monkeypatch: pytest.MonkeyPatch):
+    captured: dict[str, Any] = {}
+
+    class FakeResponse:
+        content = b'{"signed_url": "wss://api.elevenlabs.io/v1/convai/conversation?sig=ok"}'
+
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict[str, Any]:
+            return {"signed_url": "wss://api.elevenlabs.io/v1/convai/conversation?sig=ok"}
+
+    def fake_get(url: str, params: dict[str, str], headers: dict[str, str], timeout: float):
+        captured["url"] = url
+        captured["params"] = params
+        captured["headers"] = headers
+        return FakeResponse()
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+    svc = ElevenLabsVoiceService(api_key="sk_test", agent_id="agent_123")
+    sesion = svc.obtener_sesion_web(_load_ticket("ticket_critico.json"))
+    assert sesion["signed_url"].startswith("wss://api.elevenlabs.io/")
+    assert sesion["agent_id"] == "agent_123"
+    assert sesion["dynamic_variables"]["ticket_id"] == "42"
+    assert captured["url"] == ELEVENLABS_SIGNED_URL
+    assert captured["params"] == {"agent_id": "agent_123"}
+    assert captured["headers"] == {"xi-api-key": "sk_test"}
+
+
+def test_obtener_sesion_web_sin_config_lanza_error():
+    svc = ElevenLabsVoiceService(api_key="", agent_id="")
+    with pytest.raises(ElevenLabsConfigError):
+        svc.obtener_sesion_web(_load_ticket("ticket_critico.json"))
+
+
+def test_obtener_sesion_web_error_http_lanza_api_error(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: (_ for _ in ()).throw(httpx.ConnectError("caído")))
+    svc = ElevenLabsVoiceService(api_key="sk_test", agent_id="agent_123")
+    with pytest.raises(ElevenLabsAPIError):
+        svc.obtener_sesion_web(_load_ticket("ticket_critico.json"))
+
+
+def test_endpoint_voz_sesion_solo_en_aprobado(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(settings, "tool_secret", "secreto-demo")
+    repo = InMemoryTicketRepo([_load_ticket("ticket_critico.json")])
+    voice = FakeVoiceDispatcher()
+    app.dependency_overrides[get_ticket_repo] = lambda: repo
+    app.dependency_overrides[get_voice_dispatcher] = lambda: voice
+    try:
+        client = TestClient(app)
+        # Todavía en analizado -> 409
+        assert (
+            client.post(
+                "/api/tickets/42/voz-sesion",
+                headers={"X-Tool-Secret": "secreto-demo"},
+            ).status_code
+            == 409
+        )
+
+        # Aprobar -> 200
+        assert (
+            client.post(
+                "/api/tickets/42/aprobar",
+                headers={"X-Tool-Secret": "secreto-demo"},
+            ).status_code
+            == 200
+        )
+
+        # Ahora /voz-sesion devuelve signed_url + dynamic_variables
+        resp = client.post(
+            "/api/tickets/42/voz-sesion",
+            headers={"X-Tool-Secret": "secreto-demo"},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["ticket_id"] == 42
+        assert body["signed_url"].startswith("wss://")
+        assert body["dynamic_variables"]["ticket_id"] == "42"
     finally:
         app.dependency_overrides.clear()

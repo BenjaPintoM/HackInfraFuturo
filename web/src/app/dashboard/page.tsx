@@ -17,6 +17,7 @@ import {
   ListChecks,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
+import LlamadaAgenteButton from "@/components/LlamadaAgenteButton";
 import {
   PASOS_SEGUIMIENTO,
   ETIQUETA_ESTADO,
@@ -721,6 +722,13 @@ export default function DashboardComunalPage() {
                         </a>
                       )}
                     </div>
+
+                    {ticketDestacado.estado === "aprobado" && (
+                      <LlamadaAgenteButton
+                        ticketId={ticketDestacado.id}
+                        apiUrl={API_URL}
+                      />
+                    )}
                   </>
                 ) : (
                   <p className="text-xs text-slate-500">
