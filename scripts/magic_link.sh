@@ -7,10 +7,17 @@
 #   ./scripts/magic_link.sh jefe             # jefe_cuadrilla
 #   ./scripts/magic_link.sh operario         # operario_poda
 #   ./scripts/magic_link.sh correo@ejemplo.cl
+#   ./scripts/magic_link.sh --prod muni      # contra el backend de producción (Cloud Run)
 
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PROD_BACKEND="https://guardared-backend-440292224680.southamerica-west1.run.app"
+FORCE_BACKEND=""
+if [[ "${1:-}" == "--prod" ]]; then
+  FORCE_BACKEND="$PROD_BACKEND"
+  shift
+fi
 ENV_FILE="$ROOT_DIR/.env"
 
 if [[ -f "$ENV_FILE" ]]; then
@@ -25,7 +32,8 @@ if [[ -z "${ADMIN_SECRET:-}" ]]; then
   exit 1
 fi
 
-BACKEND_URL="${BACKEND_BASE_URL:-http://127.0.0.1:8000}"
+# --prod gana sobre el BACKEND_BASE_URL del .env (que suele apuntar a localhost).
+BACKEND_URL="${FORCE_BACKEND:-${BACKEND_BASE_URL:-http://127.0.0.1:8000}}"
 BACKEND_URL="${BACKEND_URL%/}"
 
 resolve_email() {

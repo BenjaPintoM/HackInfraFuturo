@@ -248,6 +248,8 @@ create policy contratista_ve_lo_suyo on tickets for select using (
 
 ## 9. Demo de 3 minutos
 
+> Preparación, accesos, archivos y guion detallado: [`demo/README.md`](demo/README.md).
+
 1. Un "vecino" manda un video y su ubicación por WhatsApp desde la sala.
 2. La IA detecta una rama sobre media tensión con viento fuerte pronosticado: riesgo **CRÍTICO**.
 3. El punto rojo aparece en vivo en el mapa municipal.
