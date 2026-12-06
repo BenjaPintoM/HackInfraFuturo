@@ -13,9 +13,6 @@ import {
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 import { ETIQUETA_ESTADO, type Ticket } from "@/contracts/typescript/contrato";
-import ticketCritico from "@/contracts/ejemplos/ticket_critico.json";
-import ticketBajo from "@/contracts/ejemplos/ticket_bajo.json";
-import ticketRecibido from "@/contracts/ejemplos/ticket_recibido.json";
 
 const MapaComunal = dynamic(() => import("@/components/MapaComunal"), {
   ssr: false,
@@ -29,11 +26,39 @@ const MapaComunal = dynamic(() => import("@/components/MapaComunal"), {
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const USAR_DEMO_FALLBACK = process.env.NEXT_PUBLIC_DEMO_FALLBACK === "1";
 
-const TICKETS_DEMO_FALLBACK: Ticket[] = [
-  ticketCritico as Ticket,
-  ticketBajo as Ticket,
-  ticketRecibido as Ticket,
-];
+const COLUMNAS_DASHBOARD =
+  "id, estado, riesgo, jurisdiccion, direccion, lat, lng, foto_antes_url, foto_despues_url, analisis, clima, oficio_url, orden_url, created_at, updated_at";
+
+async function cargarEjemplosFallback(): Promise<Ticket[]> {
+  const [critico, bajo, recibido] = await Promise.all([
+    import("@/contracts/ejemplos/ticket_critico.json"),
+    import("@/contracts/ejemplos/ticket_bajo.json"),
+    import("@/contracts/ejemplos/ticket_recibido.json"),
+  ]);
+  return [
+    critico.default as Ticket,
+    bajo.default as Ticket,
+    recibido.default as Ticket,
+  ];
+}
+
+function extraerMensajeError(body: unknown, status: number): string {
+  if (body && typeof body === "object" && "detail" in body) {
+    const detail = (body as { detail?: unknown }).detail;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail)) {
+      const mensajes = detail
+        .map((item) =>
+          item && typeof item === "object" && "msg" in item
+            ? String((item as { msg: unknown }).msg)
+            : null
+        )
+        .filter(Boolean);
+      if (mensajes.length > 0) return mensajes.join(" · ");
+    }
+  }
+  return `Error ${status} al aprobar el despacho`;
+}
 
 export default function DashboardComunalPage() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
@@ -41,12 +66,27 @@ export default function DashboardComunalPage() {
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [modoDemoFallback, setModoDemoFallback] = useState(false);
+  const [realtimeConectado, setRealtimeConectado] = useState(false);
   const [aprobandoId, setAprobandoId] = useState<number | null>(null);
   const [errorAprobar, setErrorAprobar] = useState<string | null>(null);
 
   useEffect(() => {
     let montado = true;
+    let enDemo = false;
     let channel: ReturnType<ReturnType<typeof getSupabaseClient>["channel"]> | null = null;
+
+    async function activarFallback(mensajeError?: string) {
+      if (USAR_DEMO_FALLBACK) {
+        const ejemplos = await cargarEjemplosFallback();
+        if (!montado) return;
+        enDemo = true;
+        setTickets(ejemplos);
+        setTicketActivoId(ejemplos[0]?.id ?? null);
+        setModoDemoFallback(true);
+      } else if (mensajeError) {
+        setErrorCarga(mensajeError);
+      }
+    }
 
     async function iniciar() {
       let supabase;
@@ -54,49 +94,12 @@ export default function DashboardComunalPage() {
         supabase = getSupabaseClient();
       } catch (e) {
         if (!montado) return;
-        if (USAR_DEMO_FALLBACK) {
-          setTickets(TICKETS_DEMO_FALLBACK);
-          setTicketActivoId(TICKETS_DEMO_FALLBACK[0]?.id ?? null);
-          setModoDemoFallback(true);
-        } else {
-          setErrorCarga(
-            e instanceof Error ? e.message : "Error de configuración de Supabase"
-          );
-        }
-        setCargando(false);
+        await activarFallback(
+          e instanceof Error ? e.message : "Error de configuración de Supabase"
+        );
+        if (montado) setCargando(false);
         return;
       }
-
-      const { data, error } = await supabase
-        .from("tickets")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (!montado) return;
-
-      if (error) {
-        if (USAR_DEMO_FALLBACK) {
-          setTickets(TICKETS_DEMO_FALLBACK);
-          setTicketActivoId(TICKETS_DEMO_FALLBACK[0]?.id ?? null);
-          setModoDemoFallback(true);
-        } else {
-          setErrorCarga(`No se pudieron cargar los tickets: ${error.message}`);
-        }
-        setCargando(false);
-        return;
-      }
-
-      const lista = (data ?? []) as Ticket[];
-      if (lista.length === 0 && USAR_DEMO_FALLBACK) {
-        setTickets(TICKETS_DEMO_FALLBACK);
-        setTicketActivoId(TICKETS_DEMO_FALLBACK[0]?.id ?? null);
-        setModoDemoFallback(true);
-      } else {
-        setTickets(lista);
-        setTicketActivoId(lista[0]?.id ?? null);
-        setModoDemoFallback(false);
-      }
-      setCargando(false);
 
       channel = supabase
         .channel("dashboard-tickets-realtime")
@@ -107,11 +110,19 @@ export default function DashboardComunalPage() {
             if (!montado) return;
             if (payload.eventType === "INSERT") {
               const nuevo = payload.new as Ticket;
+              const reemplazandoDemo = enDemo;
+              enDemo = false;
               setModoDemoFallback(false);
               setTickets((prev) =>
-                prev.some((t) => t.id === nuevo.id) ? prev : [nuevo, ...prev]
+                reemplazandoDemo
+                  ? [nuevo]
+                  : prev.some((t) => t.id === nuevo.id)
+                  ? prev
+                  : [nuevo, ...prev]
               );
-              setTicketActivoId((prevId) => prevId ?? nuevo.id);
+              setTicketActivoId((prevId) =>
+                reemplazandoDemo ? nuevo.id : prevId ?? nuevo.id
+              );
             } else if (payload.eventType === "UPDATE") {
               const actualizado = payload.new as Ticket;
               setTickets((prev) =>
@@ -128,10 +139,37 @@ export default function DashboardComunalPage() {
             }
           }
         )
-        .subscribe();
+        .subscribe((status) => {
+          if (!montado) return;
+          setRealtimeConectado(status === "SUBSCRIBED");
+        });
+
+      const { data, error } = await supabase
+        .from("tickets")
+        .select(COLUMNAS_DASHBOARD)
+        .order("created_at", { ascending: false });
+
+      if (!montado) return;
+
+      if (error) {
+        await activarFallback(`No se pudieron cargar los tickets: ${error.message}`);
+        if (montado) setCargando(false);
+        return;
+      }
+
+      const lista = (data ?? []) as Ticket[];
+      if (lista.length === 0) {
+        await activarFallback();
+      } else {
+        enDemo = false;
+        setTickets(lista);
+        setTicketActivoId((prevId) => prevId ?? lista[0]?.id ?? null);
+        setModoDemoFallback(false);
+      }
+      if (montado) setCargando(false);
     }
 
-    iniciar();
+    void iniciar();
 
     return () => {
       montado = false;
@@ -139,7 +177,7 @@ export default function DashboardComunalPage() {
         try {
           getSupabaseClient().removeChannel(channel);
         } catch {
-          // Ignorar si el cliente no está configurado
+          // Ignorar si no hay cliente configurado
         }
       }
     };
@@ -157,7 +195,7 @@ export default function DashboardComunalPage() {
         throw new Error(
           res.status === 409
             ? "El ticket ya cambió de estado. Recarga para ver el estado actual."
-            : body?.detail ?? `Error ${res.status} al aprobar`
+            : extraerMensajeError(body, res.status)
         );
       }
       const actualizado: Ticket = await res.json();
@@ -175,7 +213,9 @@ export default function DashboardComunalPage() {
 
   const kpis = useMemo(
     () => ({
-      detectados: tickets.filter((t) => t.estado !== "descartado").length,
+      detectados: tickets.filter(
+        (t) => t.estado !== "descartado" && t.estado !== "cerrado"
+      ).length,
       despachados: tickets.filter((t) =>
         ["aprobado", "despachado", "cerrado"].includes(t.estado)
       ).length,
@@ -196,6 +236,22 @@ export default function DashboardComunalPage() {
     () => tickets.find((t) => t.id === ticketActivoId) ?? tickets[0] ?? null,
     [tickets, ticketActivoId]
   );
+
+  const estadoConexionTexto = errorCarga
+    ? "Sin conexión a Supabase"
+    : modoDemoFallback
+    ? "Mostrando contratos de ejemplo"
+    : realtimeConectado
+    ? "Conectado a Supabase Realtime"
+    : "Conectando en tiempo real...";
+
+  const badgeHeaderTexto = errorCarga
+    ? "ERROR DE CONEXIÓN"
+    : modoDemoFallback
+    ? "MODO EJEMPLO · CONTRATOS"
+    : realtimeConectado
+    ? "MONITOREO EN VIVO"
+    : "SINCRONIZANDO";
 
   return (
     <div className="min-h-screen flex bg-surface-muted text-ink">
@@ -252,11 +308,7 @@ export default function DashboardComunalPage() {
             <p className="text-[10px] font-bold tracking-wider text-amber-400 uppercase">
               {modoDemoFallback ? "FALLBACK DEMO ACTIVO" : "ENTORNO OPERATIVO"}
             </p>
-            <p className="mt-1 text-xs text-slate-300">
-              {modoDemoFallback
-                ? "Mostrando contratos de ejemplo"
-                : "Conectado a Supabase Realtime"}
-            </p>
+            <p className="mt-1 text-xs text-slate-300">{estadoConexionTexto}</p>
           </div>
         </div>
       </aside>
@@ -278,7 +330,7 @@ export default function DashboardComunalPage() {
 
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-right">
               <p className="text-[11px] font-bold tracking-wide text-emerald-800 uppercase">
-                {modoDemoFallback ? "MODO EJEMPLO · CONTRATOS" : "MONITOREO EN VIVO"}
+                {badgeHeaderTexto}
               </p>
               <p className="text-[11px] text-emerald-700">
                 Aprobación humana antes del despacho
@@ -302,7 +354,7 @@ export default function DashboardComunalPage() {
                 {cargando ? "—" : kpis.detectados}
               </p>
               <p className="mt-1.5 text-xs text-slate-500">
-                Reportes activos detectados
+                Reportes activos abiertos
               </p>
             </div>
             <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
@@ -480,11 +532,7 @@ export default function DashboardComunalPage() {
 
           <footer className="flex items-center justify-between pt-2 text-[11px] text-slate-400">
             <span>GuardaRed · Panel municipal</span>
-            <span>
-              {modoDemoFallback
-                ? "Datos ilustrativos de contrato"
-                : "Datos en tiempo real"}
-            </span>
+            <span>{estadoConexionTexto}</span>
           </footer>
         </main>
       </div>

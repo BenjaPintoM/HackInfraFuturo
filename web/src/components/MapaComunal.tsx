@@ -24,21 +24,28 @@ const ETIQUETA_LINEA: Record<string, string> = {
   desconocida: "Red eléctrica",
 };
 
-const RING_RIESGO: Record<NivelRiesgo, string> = {
-  critico: "rgba(220, 38, 38, 0.28)",
-  medio: "rgba(245, 158, 11, 0.28)",
-  bajo: "rgba(22, 163, 74, 0.28)",
+const RING_RIESGO: Record<NivelRiesgo | "pendiente", string> = {
+  critico: "color-mix(in srgb, var(--color-riesgo-critico) 28%, transparent)",
+  medio: "color-mix(in srgb, var(--color-riesgo-medio) 28%, transparent)",
+  bajo: "color-mix(in srgb, var(--color-riesgo-bajo) 28%, transparent)",
+  pendiente: "color-mix(in srgb, var(--color-riesgo-pendiente) 28%, transparent)",
 };
 
-function crearIconoRiesgo(nivel: NivelRiesgo | null, seleccionado: boolean) {
-  const color = nivel ? COLOR_RIESGO[nivel] : "var(--color-riesgo-pendiente, #64748b)";
-  const ringColor = nivel ? RING_RIESGO[nivel] : "rgba(100, 116, 139, 0.28)";
+const ICONOS_CACHE = new Map<string, L.DivIcon>();
+
+function obtenerIconoRiesgo(nivel: NivelRiesgo | null, seleccionado: boolean): L.DivIcon {
+  const clave = `${nivel ?? "pendiente"}-${seleccionado ? "sel" : "std"}`;
+  const existente = ICONOS_CACHE.get(clave);
+  if (existente) return existente;
+
+  const color = nivel ? COLOR_RIESGO[nivel] : "var(--color-riesgo-pendiente)";
+  const ringColor = RING_RIESGO[nivel ?? "pendiente"];
   const size = seleccionado ? 20 : 14;
   const ring = seleccionado
     ? `box-shadow: 0 0 0 6px ${ringColor};`
     : "box-shadow: 0 2px 5px rgba(0,0,0,0.3);";
 
-  return L.divIcon({
+  const icono = L.divIcon({
     className: "custom-pin",
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
@@ -51,6 +58,9 @@ function crearIconoRiesgo(nivel: NivelRiesgo | null, seleccionado: boolean) {
       ${ring}
     "></div>`,
   });
+
+  ICONOS_CACHE.set(clave, icono);
+  return icono;
 }
 
 function CentrarMapa({
@@ -86,7 +96,6 @@ export default function MapaComunal({
   aprobandoId,
   errorAprobar,
 }: MapaComunalProps) {
-  // Centro por defecto en San Joaquín, Santiago
   const centroInicial: [number, number] =
     tickets.length > 0 ? [tickets[0].lat, tickets[0].lng] : [-33.495, -70.625];
 
@@ -126,7 +135,7 @@ export default function MapaComunal({
             title={`Ticket #${t.id} - ${
               t.riesgo ? `Riesgo ${t.riesgo}` : ETIQUETA_ESTADO[t.estado]
             }`}
-            icon={crearIconoRiesgo(t.riesgo, seleccionado)}
+            icon={obtenerIconoRiesgo(t.riesgo, seleccionado)}
             eventHandlers={{
               click: () => onSelectTicket(t),
             }}
@@ -146,7 +155,7 @@ export default function MapaComunal({
                         style={{
                           backgroundColor: t.riesgo
                             ? COLOR_RIESGO[t.riesgo]
-                            : "#475569",
+                            : "var(--color-riesgo-pendiente)",
                         }}
                         className="absolute top-2 left-2 rounded-md px-2 py-0.5 text-[10px] font-bold text-white"
                       >
