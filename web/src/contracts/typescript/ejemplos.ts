@@ -250,6 +250,7 @@ function validarTicket(raw: JsonEnsanchado<Ticket>): Ticket {
     oficio_url: raw.oficio_url,
     created_at: raw.created_at,
     updated_at: raw.updated_at,
+    closed_at: raw.closed_at ?? null,
   };
 }
 

@@ -7,45 +7,86 @@
     "EstadoTicket": {
       "description": "Estado del ticket. Flujo feliz: recibido → analizado → aprobado → despachado → cerrado. 'descartado' es terminal y solo se alcanza desde 'recibido'.",
       "type": "string",
-      "enum": ["recibido", "analizado", "aprobado", "despachado", "cerrado", "descartado"]
+      "enum": [
+        "recibido",
+        "analizado",
+        "aprobado",
+        "despachado",
+        "cerrado",
+        "descartado"
+      ]
     },
     "Contacto": {
       "description": "Relación entre la vegetación y el tendido. contacto = la rama toca o se apoya en el cable; cerca = a menos de ~1 m o podría tocarlo con viento; despejado = distancia segura visible.",
       "type": "string",
-      "enum": ["contacto", "cerca", "despejado"]
+      "enum": [
+        "contacto",
+        "cerca",
+        "despejado"
+      ]
     },
     "TipoLinea": {
       "description": "Tipo de tendido observado. media_tension = postes altos con aisladores y crucetas (≥ 10 m); baja_tension = cables trenzados o domiciliarios; telecomunicaciones = cables de fibra/cobre de telefonía o TV; desconocida = no se distingue.",
       "type": "string",
-      "enum": ["media_tension", "baja_tension", "telecomunicaciones", "desconocida"]
+      "enum": [
+        "media_tension",
+        "baja_tension",
+        "telecomunicaciones",
+        "desconocida"
+      ]
     },
     "Follaje": {
       "description": "Densidad de la vegetación cerca del tendido.",
       "type": "string",
-      "enum": ["denso", "moderado", "ralo"]
+      "enum": [
+        "denso",
+        "moderado",
+        "ralo"
+      ]
     },
     "NivelRiesgo": {
       "type": "string",
-      "enum": ["bajo", "medio", "critico"]
+      "enum": [
+        "bajo",
+        "medio",
+        "critico"
+      ]
     },
     "Jurisdiccion": {
       "description": "municipal = poda ornamental (cuadrilla municipal); electrica = despeje de media tensión (contratista de la distribuidora).",
       "type": "string",
-      "enum": ["municipal", "electrica"]
+      "enum": [
+        "municipal",
+        "electrica"
+      ]
     },
     "AnalisisVision": {
       "description": "Salida del modelo de visión (Mistral) para los 3 fotogramas más nítidos. Se guarda tal cual en tickets.analisis. Este mismo esquema se pasa a Mistral como response_format (json_schema).",
       "type": "object",
       "additionalProperties": false,
-      "required": ["escena_valida", "contacto", "tipo_linea", "follaje", "confianza", "descripcion", "fotograma_principal"],
+      "required": [
+        "escena_valida",
+        "contacto",
+        "tipo_linea",
+        "follaje",
+        "confianza",
+        "descripcion",
+        "fotograma_principal"
+      ],
       "properties": {
         "escena_valida": {
           "description": "false si en los fotogramas no se ven a la vez vegetación y cables (video equivocado, muy oscuro, borroso). Con false el ticket pasa a 'descartado' y el resto de los campos se ignora; Mistral debe rellenarlos con contacto=despejado, tipo_linea=desconocida, follaje=ralo, confianza=0, fotograma_principal=0 y en descripcion el motivo.",
           "type": "boolean"
         },
-        "contacto": { "$ref": "#/$defs/Contacto" },
-        "tipo_linea": { "$ref": "#/$defs/TipoLinea" },
-        "follaje": { "$ref": "#/$defs/Follaje" },
+        "contacto": {
+          "$ref": "#/$defs/Contacto"
+        },
+        "tipo_linea": {
+          "$ref": "#/$defs/TipoLinea"
+        },
+        "follaje": {
+          "$ref": "#/$defs/Follaje"
+        },
         "confianza": {
           "description": "Confianza del modelo en el campo 'contacto', de 0 a 1.",
           "type": "number",
@@ -70,7 +111,11 @@
       "description": "Salida del modelo de visión al comparar la foto del antes con la del después (#14). Si despejado=true y confianza >= umbral del backend, el ticket pasa de 'despachado' a 'cerrado'. Este mismo esquema se pasa al modelo como response_format (json_schema).",
       "type": "object",
       "additionalProperties": false,
-      "required": ["despejado", "confianza", "descripcion"],
+      "required": [
+        "despejado",
+        "confianza",
+        "descripcion"
+      ],
       "properties": {
         "despejado": {
           "description": "true si en la foto del después ninguna rama toca el cable ni queda a menos de ~1 m de él (poda realizada).",
@@ -94,27 +139,73 @@
       "description": "Resumen del pronóstico de Open-Meteo para las próximas 72 h en la coordenada del ticket. Se guarda en tickets.clima.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["fuente", "horizonte_h", "rafaga_max_kmh", "hora_rafaga_max", "precipitacion_total_mm", "consultado_en"],
+      "required": [
+        "fuente",
+        "horizonte_h",
+        "rafaga_max_kmh",
+        "hora_rafaga_max",
+        "precipitacion_total_mm",
+        "consultado_en"
+      ],
       "properties": {
-        "fuente": { "type": "string", "const": "open-meteo" },
-        "horizonte_h": { "type": "integer", "const": 72 },
-        "rafaga_max_kmh": { "type": "number", "minimum": 0 },
-        "hora_rafaga_max": { "type": "string", "format": "date-time" },
-        "precipitacion_total_mm": { "type": "number", "minimum": 0 },
-        "consultado_en": { "type": "string", "format": "date-time" }
+        "fuente": {
+          "type": "string",
+          "const": "open-meteo"
+        },
+        "horizonte_h": {
+          "type": "integer",
+          "const": 72
+        },
+        "rafaga_max_kmh": {
+          "type": "number",
+          "minimum": 0
+        },
+        "hora_rafaga_max": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "precipitacion_total_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "consultado_en": {
+          "type": "string",
+          "format": "date-time"
+        }
       }
     },
     "RiesgoDetalle": {
       "description": "Desglose del índice de riesgo para explicar la decisión en el dashboard y el oficio. indice = puntaje_visual × factor_viento × factor_lluvia. Se guarda en tickets.riesgo_detalle; el nivel también va en tickets.riesgo para poder filtrar.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["puntaje_visual", "factor_viento", "factor_lluvia", "indice", "nivel"],
+      "required": [
+        "puntaje_visual",
+        "factor_viento",
+        "factor_lluvia",
+        "indice",
+        "nivel"
+      ],
       "properties": {
-        "puntaje_visual": { "type": "number", "minimum": 0 },
-        "factor_viento": { "type": "number", "minimum": 0 },
-        "factor_lluvia": { "type": "number", "minimum": 0 },
-        "indice": { "type": "number", "minimum": 0, "description": "Producto de los tres factores, redondeado a 2 decimales." },
-        "nivel": { "$ref": "#/$defs/NivelRiesgo" }
+        "puntaje_visual": {
+          "type": "number",
+          "minimum": 0
+        },
+        "factor_viento": {
+          "type": "number",
+          "minimum": 0
+        },
+        "factor_lluvia": {
+          "type": "number",
+          "minimum": 0
+        },
+        "indice": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Producto de los tres factores, redondeado a 2 decimales."
+        },
+        "nivel": {
+          "$ref": "#/$defs/NivelRiesgo"
+        }
       }
     },
     "Ticket": {
@@ -122,48 +213,230 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "id", "reporter_phone", "lat", "lng", "direccion", "comuna_id", "estado",
-        "riesgo", "riesgo_detalle", "jurisdiccion", "analisis", "clima", "empresa_id",
-        "foto_antes_url", "foto_despues_url", "oficio_url", "created_at", "updated_at"
+        "id",
+        "reporter_phone",
+        "lat",
+        "lng",
+        "direccion",
+        "comuna_id",
+        "estado",
+        "riesgo",
+        "riesgo_detalle",
+        "jurisdiccion",
+        "analisis",
+        "clima",
+        "empresa_id",
+        "foto_antes_url",
+        "foto_despues_url",
+        "oficio_url",
+        "created_at",
+        "updated_at",
+        "closed_at"
       ],
       "properties": {
-        "id": { "type": "integer", "minimum": 1 },
-        "reporter_phone": { "type": "string", "pattern": "^\\+[1-9][0-9]{7,14}$", "description": "Formato E.164 sin el prefijo 'whatsapp:'. Ej: +56912345678" },
-        "lat": { "type": "number", "minimum": -90, "maximum": 90 },
-        "lng": { "type": "number", "minimum": -180, "maximum": 180 },
-        "direccion": { "type": ["string", "null"], "description": "Dirección legible confirmada vía Nominatim." },
-        "comuna_id": { "type": ["integer", "null"] },
-        "estado": { "$ref": "#/$defs/EstadoTicket" },
-        "riesgo": { "oneOf": [{ "$ref": "#/$defs/NivelRiesgo" }, { "type": "null" }] },
-        "riesgo_detalle": { "oneOf": [{ "$ref": "#/$defs/RiesgoDetalle" }, { "type": "null" }] },
-        "jurisdiccion": { "oneOf": [{ "$ref": "#/$defs/Jurisdiccion" }, { "type": "null" }] },
-        "analisis": { "oneOf": [{ "$ref": "#/$defs/AnalisisVision" }, { "type": "null" }] },
-        "clima": { "oneOf": [{ "$ref": "#/$defs/Clima" }, { "type": "null" }] },
-        "empresa_id": { "type": ["integer", "null"] },
-        "foto_antes_url": { "type": ["string", "null"] },
-        "foto_despues_url": { "type": ["string", "null"] },
-        "oficio_url": { "type": ["string", "null"] },
-        "created_at": { "type": "string", "format": "date-time" },
-        "updated_at": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reporter_phone": {
+          "type": "string",
+          "pattern": "^\\+[1-9][0-9]{7,14}$",
+          "description": "Formato E.164 sin el prefijo 'whatsapp:'. Ej: +56912345678"
+        },
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lng": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "direccion": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Dirección legible confirmada vía Nominatim."
+        },
+        "comuna_id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "estado": {
+          "$ref": "#/$defs/EstadoTicket"
+        },
+        "riesgo": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/NivelRiesgo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "riesgo_detalle": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/RiesgoDetalle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "jurisdiccion": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Jurisdiccion"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "analisis": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AnalisisVision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clima": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Clima"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "empresa_id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "foto_antes_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "foto_despues_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "oficio_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "closed_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
       }
     },
     "TicketPublico": {
       "description": "Respuesta de GET /api/tickets/{id}/publico para la página de seguimiento. Nunca incluye datos personales (teléfono del vecino) ni el análisis completo.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "estado", "riesgo", "direccion", "lat", "lng", "foto_antes_url", "foto_despues_url", "oficio_url", "created_at", "updated_at"],
+      "required": [
+        "id",
+        "estado",
+        "riesgo",
+        "direccion",
+        "lat",
+        "lng",
+        "foto_antes_url",
+        "foto_despues_url",
+        "oficio_url",
+        "created_at",
+        "updated_at"
+      ],
       "properties": {
-        "id": { "type": "integer", "minimum": 1 },
-        "estado": { "$ref": "#/$defs/EstadoTicket" },
-        "riesgo": { "oneOf": [{ "$ref": "#/$defs/NivelRiesgo" }, { "type": "null" }] },
-        "direccion": { "type": ["string", "null"] },
-        "lat": { "type": "number", "minimum": -90, "maximum": 90 },
-        "lng": { "type": "number", "minimum": -180, "maximum": 180 },
-        "foto_antes_url": { "type": ["string", "null"] },
-        "foto_despues_url": { "type": ["string", "null"] },
-        "oficio_url": { "type": ["string", "null"] },
-        "created_at": { "type": "string", "format": "date-time" },
-        "updated_at": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "estado": {
+          "$ref": "#/$defs/EstadoTicket"
+        },
+        "riesgo": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/NivelRiesgo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "direccion": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lng": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "foto_antes_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "foto_despues_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "oficio_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
       }
     }
   }

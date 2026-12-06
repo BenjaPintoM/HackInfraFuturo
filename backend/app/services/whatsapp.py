@@ -20,6 +20,13 @@ from app.contrato import Ticket
 
 logger = logging.getLogger(__name__)
 
+# Límite máximo al descargar media desde Meta Cloud API (videos de WhatsApp: hasta 16 MB).
+MAX_MEDIA_BYTES = 16 * 1024 * 1024
+
+
+class MediaDemasiadoGrandeError(ValueError):
+    """El archivo de media de Meta supera el límite de tamaño permitido."""
+
 
 class WhatsAppNotifier(Protocol):
     def enviar_mensaje(self, to_phone: str, body: str) -> dict[str, Any]: ...
@@ -393,18 +400,54 @@ class MetaWhatsAppService(_ServicioWhatsApp):
             logger.error("Error enviando documento WhatsApp a %s: %s", masked, exc)
             return {"sent": False, "reason": str(exc)}
 
-    def descargar_media(self, media_id: str) -> tuple[bytes, str]:
-        """Descarga un video/imagen recibido. Devuelve (bytes, mime_type).
+    def descargar_media(
+        self,
+        media_id: str,
+        *,
+        max_bytes: int = MAX_MEDIA_BYTES,
+    ) -> tuple[bytes, str]:
+        """Descarga un video/imagen recibido respetando `max_bytes`. Devuelve (bytes, mime_type).
 
         Meta entrega primero una URL temporal (≈5 min) que también exige el token.
+        Lanza `MediaDemasiadoGrandeError` si el tamaño informado o descargado supera `max_bytes`.
         """
         with httpx.Client(timeout=60, follow_redirects=True, headers=self._auth()) as cliente:
             meta = cliente.get(self._url(media_id))
             meta.raise_for_status()
             info = meta.json()
-            archivo = cliente.get(info["url"])
-            archivo.raise_for_status()
-            return archivo.content, info.get("mime_type", "")
+
+            file_size_raw = info.get("file_size")
+            if isinstance(file_size_raw, int) and not isinstance(file_size_raw, bool):
+                if file_size_raw > max_bytes:
+                    raise MediaDemasiadoGrandeError(
+                        f"El archivo supera el límite de {max_bytes // (1024 * 1024)} MB "
+                        f"({file_size_raw} bytes)."
+                    )
+            elif isinstance(file_size_raw, str) and file_size_raw.isdigit():
+                if int(file_size_raw) > max_bytes:
+                    raise MediaDemasiadoGrandeError(
+                        f"El archivo supera el límite de {max_bytes // (1024 * 1024)} MB "
+                        f"({file_size_raw} bytes)."
+                    )
+
+            with cliente.stream("GET", info["url"]) as archivo:
+                archivo.raise_for_status()
+                content_length = archivo.headers.get("content-length")
+                if content_length and content_length.isdigit() and int(content_length) > max_bytes:
+                    raise MediaDemasiadoGrandeError(
+                        f"El archivo supera el límite de {max_bytes // (1024 * 1024)} MB "
+                        f"({content_length} bytes)."
+                    )
+
+                datos = bytearray()
+                for chunk in archivo.iter_bytes():
+                    datos.extend(chunk)
+                    if len(datos) > max_bytes:
+                        raise MediaDemasiadoGrandeError(
+                            f"El archivo supera el límite de {max_bytes // (1024 * 1024)} MB."
+                        )
+
+            return bytes(datos), info.get("mime_type", "")
 
 
 def get_whatsapp_notifier() -> WhatsAppNotifier:

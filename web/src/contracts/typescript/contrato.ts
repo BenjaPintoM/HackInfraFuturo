@@ -135,6 +135,8 @@ export interface Ticket {
   created_at: string;
   /** Fecha-hora ISO 8601 de última actualización. */
   updated_at: string;
+  /** Fecha-hora ISO 8601 de cierre del ticket. */
+  closed_at: string | null;
 }
 
 /**

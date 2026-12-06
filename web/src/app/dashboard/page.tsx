@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
@@ -15,6 +16,8 @@ import {
   Wind,
   Sparkles,
   ListChecks,
+  LogOut,
+  RefreshCw,
   PhoneCall,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -29,6 +32,7 @@ import {
   type Contacto,
   type TipoLinea,
 } from "@/contracts/typescript/contrato";
+import { fetchUserRole, getRouteForRole } from "@/lib/auth";
 
 const MapaComunal = dynamic(() => import("@/components/MapaComunal"), {
   ssr: false,
@@ -43,7 +47,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const USAR_DEMO_FALLBACK = process.env.NEXT_PUBLIC_DEMO_FALLBACK === "1";
 
 const COLUMNAS_DASHBOARD =
-  "id, estado, riesgo, jurisdiccion, direccion, lat, lng, foto_antes_url, foto_despues_url, analisis, clima, oficio_url, comuna_id, riesgo_detalle, empresa_id, created_at, updated_at";
+  "id, estado, riesgo, jurisdiccion, direccion, lat, lng, foto_antes_url, foto_despues_url, analisis, clima, oficio_url, comuna_id, riesgo_detalle, empresa_id, created_at, updated_at, closed_at";
 
 const ETIQUETA_CONTACTO: Record<Contacto, string> = {
   contacto: "Contacto directo",
@@ -147,8 +151,20 @@ export default function DashboardComunalPage() {
   const [modoDemoFallback, setModoDemoFallback] = useState(false);
   const [estadoRealtime, setEstadoRealtime] =
     useState<EstadoRealtime>("conectando");
+  const router = useRouter();
+  const handleCerrarSesion = async () => {
+    try {
+      const supabase = getSupabaseClient();
+      await supabase.auth.signOut();
+    } finally {
+      router.replace("/");
+    }
+  };
+  const [autorizado, setAutorizado] = useState(false);
   const [aprobandoId, setAprobandoId] = useState<number | null>(null);
   const [errorAprobar, setErrorAprobar] = useState<string | null>(null);
+  const [reintentandoAnalisisId, setReintentandoAnalisisId] = useState<number | null>(null);
+  const [avisoAnalisis, setAvisoAnalisis] = useState<string | null>(null);
   const [llamadaActivaTicketId, setLlamadaActivaTicketId] = useState<
     number | null
   >(null);
@@ -192,6 +208,28 @@ export default function DashboardComunalPage() {
         if (montado) setCargando(false);
         return;
       }
+
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+
+      if (!montado) return;
+
+      if (sessionError || !session?.user?.id) {
+        router.replace("/");
+        return;
+      }
+
+      const role = await fetchUserRole(session.user.id);
+      if (!montado) return;
+
+      if (role !== "admin_municipal" && role !== "inspector_municipal") {
+        router.replace(getRouteForRole(role));
+        return;
+      }
+
+      setAutorizado(true);
 
       channel = supabase
         .channel("dashboard-tickets-realtime")
@@ -283,7 +321,7 @@ export default function DashboardComunalPage() {
         }
       }
     };
-  }, []);
+  }, [router]);
 
   const handleAprobarDespacho = async (ticketId: number) => {
     setAprobandoId(ticketId);
@@ -310,6 +348,39 @@ export default function DashboardComunalPage() {
       );
     } finally {
       setAprobandoId(null);
+    }
+  };
+
+  const handleReintentarAnalisis = async (ticketId: number) => {
+    setReintentandoAnalisisId(ticketId);
+    setErrorAprobar(null);
+    setAvisoAnalisis(null);
+    try {
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const headers: Record<string, string> = {};
+      if (session?.access_token) {
+        headers.Authorization = `Bearer ${session.access_token}`;
+      }
+      const res = await fetch(`${API_URL}/api/tickets/${ticketId}/analizar`, {
+        method: "POST",
+        headers,
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(extraerMensajeError(body, res.status));
+      }
+      setAvisoAnalisis(
+        "Análisis encolado. El ticket se actualizará automáticamente al finalizar."
+      );
+    } catch (e) {
+      setErrorAprobar(
+        e instanceof Error ? e.message : "No se pudo reintentar el análisis"
+      );
+    } finally {
+      setReintentandoAnalisisId(null);
     }
   };
 
@@ -394,6 +465,23 @@ export default function DashboardComunalPage() {
     [tickets]
   );
 
+  const tiempoPromedioResolucion = useMemo(() => {
+    const cerradosConFecha = tickets.filter(
+      (t) => t.estado === "cerrado" && t.closed_at && t.created_at
+    );
+    if (cerradosConFecha.length === 0) return "—";
+    const totalMs = cerradosConFecha.reduce((acc, t) => {
+      const inicio = new Date(t.created_at).getTime();
+      const fin = new Date(t.closed_at as string).getTime();
+      if (Number.isNaN(inicio) || Number.isNaN(fin) || fin < inicio) return acc;
+      return acc + (fin - inicio);
+    }, 0);
+    const promedioMin = Math.round(totalMs / cerradosConFecha.length / 60000);
+    if (promedioMin < 60) return `${promedioMin} min`;
+    const horas = (promedioMin / 60).toFixed(1);
+    return `${horas} h`;
+  }, [tickets]);
+
   const criticosActivos = useMemo(
     () =>
       tickets.filter((t) => t.riesgo === "critico" && t.estado !== "cerrado")
@@ -452,6 +540,18 @@ export default function DashboardComunalPage() {
       )
     : -1;
 
+  if (!autorizado && !errorCarga && !modoDemoFallback) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="min-h-screen flex items-center justify-center bg-surface-muted text-xs text-slate-500"
+      >
+        Verificando sesión municipal...
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex bg-surface-muted text-ink">
       <aside className="hidden w-60 shrink-0 flex-col justify-between bg-navy text-white lg:flex">
@@ -500,6 +600,14 @@ export default function DashboardComunalPage() {
                 <ArrowLeftRight className="h-4 w-4" />
                 Cambiar perfil
               </Link>
+              <button
+                type="button"
+                onClick={handleCerrarSesion}
+                className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-slate-300 transition hover:bg-slate-800/70 hover:text-white"
+              >
+                <LogOut className="h-4 w-4" />
+                Cerrar sesión
+              </button>
             </nav>
           </div>
 
@@ -514,6 +622,23 @@ export default function DashboardComunalPage() {
 
       <div className="flex-1 flex flex-col min-w-0">
         <main className="mx-auto w-full max-w-[1360px] flex-1 space-y-4 p-5 sm:p-7">
+          <div className="flex items-center justify-end gap-2 lg:hidden">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5" />
+              Cambiar perfil
+            </Link>
+            <button
+              type="button"
+              onClick={handleCerrarSesion}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Cerrar sesión
+            </button>
+          </div>
           <header className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-[11px] font-bold tracking-wider text-brand uppercase">
@@ -577,6 +702,15 @@ export default function DashboardComunalPage() {
               </p>
               <p className="mt-1.5 text-xs text-slate-500">Tickets cerrados</p>
             </div>
+          </section>
+
+          <section className="rounded-xl border border-slate-200/90 bg-white px-5 py-3.5 shadow-2xs flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-600">
+              Tiempo promedio de resolución
+            </span>
+            <span className="text-sm font-bold text-slate-900">
+              {cargando ? "—" : tiempoPromedioResolucion}
+            </span>
           </section>
 
           <section className="rounded-xl border border-amber-200 bg-warning-soft px-5 py-3.5">
@@ -767,6 +901,15 @@ export default function DashboardComunalPage() {
                       </p>
                     )}
 
+                    {avisoAnalisis && (
+                      <p
+                        role="status"
+                        className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700"
+                      >
+                        {avisoAnalisis}
+                      </p>
+                    )}
+
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       {puedeAprobarDestacado ? (
                         <button
@@ -780,6 +923,26 @@ export default function DashboardComunalPage() {
                           {aprobandoId === ticketDestacado.id
                             ? "Aprobando despacho..."
                             : "Aprobar despacho"}
+                        </button>
+                      ) : ticketDestacado.estado === "recibido" ? (
+                        <button
+                          type="button"
+                          disabled={reintentandoAnalisisId === ticketDestacado.id}
+                          onClick={() =>
+                            handleReintentarAnalisis(ticketDestacado.id)
+                          }
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-amber-700 disabled:opacity-50"
+                        >
+                          <RefreshCw
+                            className={`h-3.5 w-3.5 ${
+                              reintentandoAnalisisId === ticketDestacado.id
+                                ? "animate-spin"
+                                : ""
+                            }`}
+                          />
+                          {reintentandoAnalisisId === ticketDestacado.id
+                            ? "Reintentando análisis..."
+                            : "Reintentar análisis"}
                         </button>
                       ) : (
                         <div className="flex-1 rounded-xl bg-emerald-50 px-3 py-2.5 text-center text-xs font-semibold text-emerald-700">
