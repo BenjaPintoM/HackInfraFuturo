@@ -1,4 +1,6 @@
-"""Prueba el pipeline con un video local, sin Supabase (lee MISTRAL_API_KEY del .env).
+"""Prueba el pipeline con un video local, sin Supabase (lee las API keys del .env).
+
+Con DEMO=1 graba en backend/demo_cache/ las respuestas reales para reproducirlas en la demo.
 
     cd backend
     python -m app.ia ruta/al/video.mp4 -38.7359 -72.5904 [--guardar-fotos carpeta/]

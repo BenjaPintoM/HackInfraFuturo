@@ -8,8 +8,9 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # Modo demo (respuestas cacheadas de IA y clima)
+    # Modo demo (#22): graba y reproduce respuestas de IA y clima (ver app/ia/demo.py)
     demo: bool = False
+    demo_cache_dir: str = "demo_cache"  # relativo a backend/
 
     # URLs base
     app_base_url: str = "http://localhost:3000"
