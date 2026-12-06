@@ -18,3 +18,12 @@ uvicorn app.main:app --reload --port 8000
 ```
 
 Verificación rápida: `GET http://localhost:8000/health`
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+Pipeline de IA con un video local (sin Supabase): `python -m app.ia video.mp4 <lat> <lng>`.

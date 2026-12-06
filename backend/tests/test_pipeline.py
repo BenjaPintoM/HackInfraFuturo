@@ -75,7 +75,7 @@ def test_guardar_actualiza_ticket_y_sube_foto(ia_critica):
     assert sb.tabla == "tickets"
     assert sb.filtros == [("id", 42), ("estado", "recibido")]
     assert campos["riesgo"] == "critico"
-    assert campos["foto_antes_url"].endswith("/fotos/antes/42.jpg")
+    assert campos["foto_antes_url"].endswith(f"/{pipeline.settings.supabase_storage_bucket}/antes/42.jpg")
 
     # La fila resultante cumple el contrato Ticket
     fila = {**CRITICO, **campos}

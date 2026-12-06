@@ -15,7 +15,6 @@ Transiciones (contracts/README.md §4):
 from __future__ import annotations
 
 import logging
-import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -23,6 +22,7 @@ from typing import Any, Literal
 
 import httpx
 
+from app.config import settings
 from app.contrato import AnalisisVision, Clima, Jurisdiccion, RiesgoDetalle, validar_transicion
 from app.ia.clima import obtener_clima
 from app.ia.frames import ErrorFotogramas, Fotograma, mejores_fotogramas
@@ -30,9 +30,6 @@ from app.ia.riesgo import calcular_riesgo, determinar_jurisdiccion
 from app.ia.vision import ErrorVision, analizar_fotogramas
 
 log = logging.getLogger(__name__)
-
-BUCKET_FOTOS = os.getenv("SUPABASE_BUCKET_FOTOS", "fotos")
-
 
 @dataclass(frozen=True)
 class ResultadoAnalisis:
@@ -98,7 +95,7 @@ def guardar_resultado(supabase: Any, ticket_id: int, resultado: ResultadoAnalisi
     foto_url = None
     if resultado.foto_antes_jpeg:
         ruta = f"antes/{ticket_id}.jpg"
-        almacen = supabase.storage.from_(BUCKET_FOTOS)
+        almacen = supabase.storage.from_(settings.supabase_storage_bucket)
         almacen.upload(ruta, resultado.foto_antes_jpeg, {"content-type": "image/jpeg", "upsert": "true"})
         foto_url = almacen.get_public_url(ruta)
     campos = campos_ticket(resultado, foto_url)
@@ -124,4 +121,4 @@ def crear_cliente_supabase() -> Any:
     """Cliente con service_role (el backend escribe; la RLS protege las lecturas del frontend)."""
     from supabase import create_client
 
-    return create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
+    return create_client(settings.supabase_url, settings.supabase_service_role_key)
