@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from app.config import settings
 from app.contrato import EstadoTicket, Ticket
 from app.main import app
+from app.routers import tickets as tickets_router
 from app.routers.tickets import MAX_IMAGE_BYTES, subir_foto_despues
 from app.services.elevenlabs import get_voice_dispatcher
 from app.services.supabase_client import ConcurrentStateError, get_ticket_repo
@@ -105,6 +106,7 @@ class NoOpWhatsAppNotifier:
 @pytest.fixture
 def client(repo: InMemoryTicketRepo, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(settings, "tool_secret", "")
+    monkeypatch.setattr(tickets_router, "verificar_y_cerrar", lambda *a, **k: None)
     app.dependency_overrides[get_ticket_repo] = lambda: repo
     app.dependency_overrides[get_voice_dispatcher] = lambda: NoOpVoiceDispatcher()
     app.dependency_overrides[get_whatsapp_notifier] = lambda: NoOpWhatsAppNotifier()
@@ -306,3 +308,35 @@ def test_subir_foto_despues_supera_limite_413(client: TestClient):
         files={"file": ("grande.jpg", oversized, "image/jpeg")},
     )
     assert resp.status_code == 413
+
+
+def test_subir_foto_despues_programa_verificacion_cierre(
+    client: TestClient,
+    repo: InMemoryTicketRepo,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    llamadas: list[tuple[int, Any, Any]] = []
+
+    def fake_verificar_y_cerrar(ticket_id: int, *, repo: Any, whatsapp: Any):
+        llamadas.append((ticket_id, repo, whatsapp))
+        return None
+
+    monkeypatch.setattr(tickets_router, "verificar_y_cerrar", fake_verificar_y_cerrar)
+
+    assert client.post("/api/tickets/42/aprobar").status_code == 200
+    assert (
+        client.post("/api/tickets/42/aceptar-orden", json={"empresa_id": 1}).status_code
+        == 200
+    )
+
+    resp = client.post(
+        "/api/tickets/42/foto-despues",
+        files={"file": ("despues.jpg", FAKE_JPEG, "image/jpeg")},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["estado"] == "despachado"
+    assert len(llamadas) == 1
+    ticket_id_llamado, repo_llamado, whatsapp_llamado = llamadas[0]
+    assert ticket_id_llamado == 42
+    assert repo_llamado is repo
+    assert isinstance(whatsapp_llamado, NoOpWhatsAppNotifier)

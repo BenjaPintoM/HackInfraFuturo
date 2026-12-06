@@ -66,6 +66,30 @@
         }
       }
     },
+    "VerificacionDespeje": {
+      "description": "Salida del modelo de visión al comparar la foto del antes con la del después (#14). Si despejado=true y confianza >= umbral del backend, el ticket pasa de 'despachado' a 'cerrado'. Este mismo esquema se pasa al modelo como response_format (json_schema).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["despejado", "confianza", "descripcion"],
+      "properties": {
+        "despejado": {
+          "description": "true si en la foto del después ninguna rama toca el cable ni queda a menos de ~1 m de él (poda realizada).",
+          "type": "boolean"
+        },
+        "confianza": {
+          "description": "Confianza del modelo en 'despejado', de 0 a 1. Baja si la foto no muestra el mismo tramo, está oscura o borrosa.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "descripcion": {
+          "description": "Una frase en español para la cuadrilla y el dashboard. Ej: 'Se retiraron las ramas; el cable queda con más de 1 m libre'.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    },
     "Clima": {
       "description": "Resumen del pronóstico de Open-Meteo para las próximas 72 h en la coordenada del ticket. Se guarda en tickets.clima.",
       "type": "object",
