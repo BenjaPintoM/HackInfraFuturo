@@ -1,4 +1,4 @@
-"""Extracción de fotogramas: 1 cada 2 s con FFmpeg y selección de los 3 más nítidos.
+"""Extracción de fotogramas: 1 cada 2 s con FFmpeg, filtro de calidad y selección de los 3 más nítidos.
 
 La nitidez se mide con la varianza del Laplaciano (OpenCV): una imagen borrosa
 tiene pocos bordes y por lo tanto poca varianza.
@@ -22,6 +22,15 @@ CALIDAD_JPEG = 85
 
 class ErrorFotogramas(RuntimeError):
     pass
+
+
+class ErrorCalidad(ErrorFotogramas):
+    """Ningún fotograma pasa el filtro de calidad (app.ia.prefiltro); `mensaje` va al vecino."""
+
+    def __init__(self, codigo: str, mensaje: str) -> None:
+        super().__init__(f"{codigo}: {mensaje}")
+        self.codigo = codigo
+        self.mensaje = mensaje
 
 
 @dataclass(frozen=True)
@@ -81,5 +90,11 @@ def seleccionar_nitidos(
 
 
 def mejores_fotogramas(video: Path | str) -> list[Fotograma]:
-    """Atajo del pipeline: extrae y selecciona."""
-    return seleccionar_nitidos(extraer_fotogramas(video))
+    """Atajo del pipeline: extrae, descarta los fotogramas inservibles y selecciona."""
+    # Import diferido: prefiltro importa vision, que importa este módulo.
+    from app.ia.prefiltro import filtrar_por_calidad
+
+    aptas, problema = filtrar_por_calidad(extraer_fotogramas(video), "video")
+    if problema is not None:
+        raise ErrorCalidad(problema.codigo, problema.mensaje)
+    return seleccionar_nitidos(aptas)

@@ -8,6 +8,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import cv2
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -22,9 +24,17 @@ from app.services.whatsapp import get_whatsapp_notifier
 
 EJEMPLOS_DIR = Path(__file__).resolve().parents[2] / "contracts" / "ejemplos"
 
-FAKE_JPEG = b"\xff\xd8\xff\xe0fake-jpeg-bytes"
-FAKE_PNG = b"\x89PNG\r\n\x1a\nfake-png-bytes"
-FAKE_WEBP = b"RIFF\x00\x00\x00\x00WEBPfake-webp"
+def _imagen_real(ext: str) -> bytes:
+    """Imagen con textura y luz suficientes para pasar el filtro de calidad (app.ia.prefiltro)."""
+    ruido = np.random.default_rng(7).integers(40, 220, size=(320, 320, 3), dtype=np.uint8)
+    ok, buf = cv2.imencode(f".{ext}", ruido)
+    assert ok
+    return buf.tobytes()
+
+
+FAKE_JPEG = _imagen_real("jpg")
+FAKE_PNG = _imagen_real("png")
+FAKE_WEBP = _imagen_real("webp")
 
 
 class InMemoryTicketRepo:
@@ -473,7 +483,7 @@ def test_admin_reintenta_llamada_desde_el_dashboard(con_sesion: TestClient):
 
 # --- Sesión en aprobar y foto del después (#58) ----------------------------
 
-FOTO_JPEG = b"\xff\xd8\xff\xe0" + b"0" * 64
+FOTO_JPEG = FAKE_JPEG
 
 
 def _foto(client: TestClient, headers: dict[str, str]):
@@ -526,3 +536,28 @@ def test_foto_despues_con_cuadrilla_de_la_empresa(con_sesion: TestClient, repo: 
     resp = _foto(con_sesion, _bearer(token))
     assert resp.status_code == 200
     assert len(repo.uploads) == 1
+
+
+# --- Filtro previo de la foto del después -----------------------------------
+
+def test_foto_despues_inservible_se_rechaza_sin_guardarla(client: TestClient, repo: InMemoryTicketRepo):
+    assert client.post("/api/tickets/42/aprobar").status_code == 200
+    assert client.post("/api/tickets/42/aceptar-orden", json={"empresa_id": 1}).status_code == 200
+    _, buf = cv2.imencode(".jpg", np.zeros((320, 320, 3), np.uint8))
+    resp = client.post("/api/tickets/42/foto-despues", files={"file": ("d.jpg", buf.tobytes(), "image/jpeg")})
+    assert resp.status_code == 422 and "muy oscura" in resp.json()["detail"]
+    assert repo.uploads == []
+
+
+def test_foto_despues_inadecuada_se_rechaza_sin_guardarla(
+    client: TestClient, repo: InMemoryTicketRepo, monkeypatch: pytest.MonkeyPatch
+):
+    from app.ia import prefiltro
+
+    monkeypatch.setattr(prefiltro, "revisar_contenido", lambda *a, **k: prefiltro.RevisionContenido(
+        apta=False, categoria="no_es_fotografia", motivo="captura de pantalla"))
+    assert client.post("/api/tickets/42/aprobar").status_code == 200
+    assert client.post("/api/tickets/42/aceptar-orden", json={"empresa_id": 1}).status_code == 200
+    resp = client.post("/api/tickets/42/foto-despues", files={"file": ("d.jpg", FAKE_JPEG, "image/jpeg")})
+    assert resp.status_code == 422 and "captura de pantalla" in resp.json()["detail"]
+    assert repo.uploads == [] and repo.tickets[42].estado == "despachado"

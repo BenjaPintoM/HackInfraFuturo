@@ -1,4 +1,4 @@
-"""Pipeline de un ticket recién creado: video → fotogramas → Mistral → Open-Meteo → riesgo.
+"""Pipeline de un ticket recién creado: video → fotogramas → filtro previo → visión → Open-Meteo → riesgo.
 
 Uso desde el webhook (#6), en un BackgroundTask de FastAPI:
 
@@ -7,6 +7,7 @@ Uso desde el webhook (#6), en un BackgroundTask de FastAPI:
 
 Transiciones (contracts/README.md §4):
 - escena válida            → 'analizado' con analisis, clima, riesgo, jurisdicción y foto_antes_url
+- fotogramas inservibles o contenido inadecuado (app.ia.prefiltro) → 'descartado' sin foto del antes
 - escena inválida, video ilegible o salida de Mistral inválida (tras 1 reintento) → 'descartado'
 - Mistral caído o con rate limit (tras 1 reintento) → queda 'recibido', se lanza ErrorServicioIA
 - sin key, sin saldo, modelo inexistente o payload rechazado → queda 'recibido', se lanza ErrorConfiguracion
@@ -27,7 +28,8 @@ import httpx
 from app.config import settings
 from app.contrato import AnalisisVision, Clima, Jurisdiccion, RiesgoDetalle, Ticket, validar_transicion
 from app.ia.clima import obtener_clima
-from app.ia.frames import ErrorFotogramas, Fotograma, mejores_fotogramas
+from app.ia import prefiltro
+from app.ia.frames import ErrorCalidad, ErrorFotogramas, Fotograma, mejores_fotogramas
 from app.ia.riesgo import calcular_riesgo, determinar_jurisdiccion
 from app.ia.vision import ErrorVision, analizar_fotogramas
 from app.services.gamificacion import (
@@ -38,6 +40,8 @@ from app.services.gamificacion import (
 from app.services.whatsapp import WhatsAppNotifier, get_whatsapp_notifier
 
 log = logging.getLogger(__name__)
+
+MOTIVO_ILEGIBLE = "No pudimos analizar el video. Intenta grabarlo de nuevo con más luz."
 
 @dataclass(frozen=True)
 class ResultadoAnalisis:
@@ -61,10 +65,24 @@ def analizar_video(
     """Corre todo el análisis sin tocar la base de datos."""
     try:
         fotogramas = fotogramas or mejores_fotogramas(video)
-        analisis = analizar_fotogramas(fotogramas, http=http)
-    except (ErrorFotogramas, ErrorVision) as e:
+    except ErrorCalidad as e:
+        log.info("Video descartado por calidad (%s)", e.codigo)
+        return ResultadoAnalisis(estado="descartado", motivo=e.mensaje)
+    except ErrorFotogramas as e:
         log.warning("Análisis fallido, se descarta: %s", e)
-        return ResultadoAnalisis(estado="descartado", motivo="No pudimos analizar el video. Intenta grabarlo de nuevo con más luz.")
+        return ResultadoAnalisis(estado="descartado", motivo=MOTIVO_ILEGIBLE)
+
+    # Filtro previo de contenido: lo inadecuado no se analiza ni se publica como foto del antes.
+    revision = prefiltro.revisar_contenido([f.jpeg for f in fotogramas], "video", http=http)
+    if revision is not None and not revision.apta:
+        log.info("Video descartado por el filtro de contenido (%s): %s", revision.categoria, revision.motivo)
+        return ResultadoAnalisis(estado="descartado", motivo=revision.mensaje("video"))
+
+    try:
+        analisis = analizar_fotogramas(fotogramas, http=http)
+    except ErrorVision as e:
+        log.warning("Análisis fallido, se descarta: %s", e)
+        return ResultadoAnalisis(estado="descartado", motivo=MOTIVO_ILEGIBLE)
 
     if not analisis.escena_valida:
         return ResultadoAnalisis(estado="descartado", analisis=analisis, motivo=analisis.descripcion)
