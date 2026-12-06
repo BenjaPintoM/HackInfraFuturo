@@ -54,10 +54,12 @@ class SupabaseAuthAdminService:
             "Authorization": f"Bearer {self.service_role_key}",
             "Content-Type": "application/json",
         }
+        # La API REST de GoTrue lee `redirect_to` en la raíz del cuerpo; dentro de
+        # `options` (forma del SDK de JS) se ignora y el enlace cae en el Site URL.
         payload = {
             "type": "magiclink",
             "email": email,
-            "options": {"redirect_to": target_redirect},
+            "redirect_to": target_redirect,
         }
         try:
             resp = httpx.post(url, json=payload, headers=headers, timeout=self.timeout)
