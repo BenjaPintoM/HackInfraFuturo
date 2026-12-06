@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -14,6 +15,7 @@ import {
   Upload,
   ExternalLink,
   Clock,
+  LogOut,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 import {
@@ -54,6 +56,15 @@ function extraerMensajeError(body: unknown, status: number): string {
 }
 
 export default function VistaCuadrillaPage() {
+  const router = useRouter();
+  const handleCerrarSesion = async () => {
+    try {
+      const supabase = getSupabaseClient();
+      await supabase.auth.signOut();
+    } finally {
+      router.replace("/");
+    }
+  };
   const params = useParams<{ id?: string }>();
   const rawOrdenId = Array.isArray(params?.id) ? params.id[0] : params?.id;
   const ordenIdDesdeRuta = rawOrdenId ? Number(rawOrdenId) : null;
@@ -280,6 +291,7 @@ export default function VistaCuadrillaPage() {
               GuardaRed · Cuadrilla
             </span>
           </div>
+          <div className="flex items-center gap-3">
           <Link
             href="/"
             className="inline-flex items-center gap-1 text-xs text-slate-300 hover:text-white"
@@ -287,6 +299,15 @@ export default function VistaCuadrillaPage() {
             <ArrowLeft className="h-3.5 w-3.5" />
             Inicio
           </Link>
+            <button
+              type="button"
+              onClick={handleCerrarSesion}
+              className="inline-flex items-center gap-1 rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-200 transition hover:bg-slate-800 hover:text-white"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Cerrar sesión
+            </button>
+          </div>
         </div>
       </header>
 
