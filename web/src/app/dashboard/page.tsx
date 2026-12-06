@@ -1,0 +1,541 @@
+"use client";
+
+import React, { useEffect, useState, useMemo } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import {
+  LayoutGrid,
+  FileText,
+  ArrowLeftRight,
+  Shield,
+  Download,
+  AlertCircle,
+} from "lucide-react";
+import { getSupabaseClient } from "@/lib/supabase";
+import { ETIQUETA_ESTADO, type Ticket } from "@/contracts/typescript/contrato";
+
+const MapaComunal = dynamic(() => import("@/components/MapaComunal"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-full w-full items-center justify-center rounded-xl bg-slate-100 text-sm text-slate-500">
+      Cargando mapa comunal...
+    </div>
+  ),
+});
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const USAR_DEMO_FALLBACK = process.env.NEXT_PUBLIC_DEMO_FALLBACK === "1";
+
+const COLUMNAS_DASHBOARD =
+  "id, estado, riesgo, jurisdiccion, direccion, lat, lng, foto_antes_url, foto_despues_url, analisis, clima, oficio_url, comuna_id, riesgo_detalle, empresa_id, orden_url, created_at, updated_at";
+
+async function cargarEjemplosFallback(): Promise<Ticket[]> {
+  const [critico, bajo, recibido] = await Promise.all([
+    import("@/contracts/ejemplos/ticket_critico.json"),
+    import("@/contracts/ejemplos/ticket_bajo.json"),
+    import("@/contracts/ejemplos/ticket_recibido.json"),
+  ]);
+  return [
+    critico.default as Ticket,
+    bajo.default as Ticket,
+    recibido.default as Ticket,
+  ];
+}
+
+function extraerMensajeError(body: unknown, status: number): string {
+  if (body && typeof body === "object" && "detail" in body) {
+    const detail = (body as { detail?: unknown }).detail;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail)) {
+      const mensajes = detail
+        .map((item) =>
+          item && typeof item === "object" && "msg" in item
+            ? String((item as { msg: unknown }).msg)
+            : null
+        )
+        .filter(Boolean);
+      if (mensajes.length > 0) return mensajes.join(" · ");
+    }
+  }
+  return `Error ${status} al aprobar el despacho`;
+}
+
+export default function DashboardComunalPage() {
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [ticketActivoId, setTicketActivoId] = useState<number | null>(null);
+  const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  const [modoDemoFallback, setModoDemoFallback] = useState(false);
+  const [realtimeConectado, setRealtimeConectado] = useState(false);
+  const [aprobandoId, setAprobandoId] = useState<number | null>(null);
+  const [errorAprobar, setErrorAprobar] = useState<string | null>(null);
+
+  useEffect(() => {
+    let montado = true;
+    let enDemo = false;
+    let channel: ReturnType<ReturnType<typeof getSupabaseClient>["channel"]> | null = null;
+
+    async function activarFallback(mensajeError?: string) {
+      if (USAR_DEMO_FALLBACK) {
+        const ejemplos = await cargarEjemplosFallback();
+        if (!montado) return;
+        enDemo = true;
+        setTickets(ejemplos);
+        setTicketActivoId(ejemplos[0]?.id ?? null);
+        setModoDemoFallback(true);
+      } else if (mensajeError) {
+        setErrorCarga(mensajeError);
+      }
+    }
+
+    async function iniciar() {
+      let supabase;
+      try {
+        supabase = getSupabaseClient();
+      } catch (e) {
+        if (!montado) return;
+        await activarFallback(
+          e instanceof Error ? e.message : "Error de configuración de Supabase"
+        );
+        if (montado) setCargando(false);
+        return;
+      }
+
+      channel = supabase
+        .channel("dashboard-tickets-realtime")
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "tickets" },
+          (payload) => {
+            if (!montado) return;
+            if (payload.eventType === "INSERT") {
+              const nuevo = payload.new as Ticket;
+              const reemplazandoDemo = enDemo;
+              enDemo = false;
+              setModoDemoFallback(false);
+              setTickets((prev) =>
+                reemplazandoDemo
+                  ? [nuevo]
+                  : prev.some((t) => t.id === nuevo.id)
+                  ? prev
+                  : [nuevo, ...prev]
+              );
+              setTicketActivoId((prevId) =>
+                reemplazandoDemo ? nuevo.id : prevId ?? nuevo.id
+              );
+            } else if (payload.eventType === "UPDATE") {
+              const actualizado = payload.new as Ticket;
+              setTickets((prev) =>
+                prev.map((t) => (t.id === actualizado.id ? actualizado : t))
+              );
+            } else if (payload.eventType === "DELETE") {
+              const eliminado = payload.old as { id?: number };
+              if (eliminado?.id != null) {
+                setTickets((prev) => prev.filter((t) => t.id !== eliminado.id));
+                setTicketActivoId((prevId) =>
+                  prevId === eliminado.id ? null : prevId
+                );
+              }
+            }
+          }
+        )
+        .subscribe((status) => {
+          if (!montado) return;
+          setRealtimeConectado(status === "SUBSCRIBED");
+        });
+
+      const { data, error } = await supabase
+        .from("tickets")
+        .select(COLUMNAS_DASHBOARD)
+        .order("created_at", { ascending: false });
+
+      if (!montado) return;
+
+      if (error) {
+        await activarFallback(`No se pudieron cargar los tickets: ${error.message}`);
+        if (montado) setCargando(false);
+        return;
+      }
+
+      const lista = (data ?? []) as unknown as Ticket[];
+      if (lista.length === 0) {
+        await activarFallback();
+      } else {
+        enDemo = false;
+        setTickets(lista);
+        setTicketActivoId((prevId) => prevId ?? lista[0]?.id ?? null);
+        setModoDemoFallback(false);
+      }
+      if (montado) setCargando(false);
+    }
+
+    void iniciar();
+
+    return () => {
+      montado = false;
+      if (channel) {
+        try {
+          getSupabaseClient().removeChannel(channel);
+        } catch {
+          // Ignorar si no hay cliente configurado
+        }
+      }
+    };
+  }, []);
+
+  const handleAprobarDespacho = async (ticketId: number) => {
+    setAprobandoId(ticketId);
+    setErrorAprobar(null);
+    try {
+      const res = await fetch(`${API_URL}/api/tickets/${ticketId}/aprobar`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(
+          res.status === 409
+            ? "El ticket ya cambió de estado. Recarga para ver el estado actual."
+            : extraerMensajeError(body, res.status)
+        );
+      }
+      const actualizado: Ticket = await res.json();
+      setTickets((prev) =>
+        prev.map((t) => (t.id === actualizado.id ? actualizado : t))
+      );
+    } catch (e) {
+      setErrorAprobar(
+        e instanceof Error ? e.message : "No se pudo aprobar el despacho"
+      );
+    } finally {
+      setAprobandoId(null);
+    }
+  };
+
+  const kpis = useMemo(
+    () => ({
+      detectados: tickets.filter(
+        (t) => t.estado !== "descartado" && t.estado !== "cerrado"
+      ).length,
+      despachados: tickets.filter((t) =>
+        ["aprobado", "despachado", "cerrado"].includes(t.estado)
+      ).length,
+      oficios: tickets.filter((t) => Boolean(t.oficio_url)).length,
+      cerrados: tickets.filter((t) => t.estado === "cerrado").length,
+    }),
+    [tickets]
+  );
+
+  const criticosActivos = useMemo(
+    () =>
+      tickets.filter((t) => t.riesgo === "critico" && t.estado !== "cerrado")
+        .length,
+    [tickets]
+  );
+
+  const ticketDestacado = useMemo(
+    () => tickets.find((t) => t.id === ticketActivoId) ?? tickets[0] ?? null,
+    [tickets, ticketActivoId]
+  );
+
+  const estadoConexionTexto = errorCarga
+    ? "Sin conexión a Supabase"
+    : modoDemoFallback
+    ? "Mostrando contratos de ejemplo"
+    : realtimeConectado
+    ? "Conectado a Supabase Realtime"
+    : "Conectando en tiempo real...";
+
+  const badgeHeaderTexto = errorCarga
+    ? "ERROR DE CONEXIÓN"
+    : modoDemoFallback
+    ? "MODO EJEMPLO · CONTRATOS"
+    : realtimeConectado
+    ? "MONITOREO EN VIVO"
+    : "SINCRONIZANDO";
+
+  return (
+    <div className="min-h-screen flex bg-surface-muted text-ink">
+      <aside className="hidden w-60 shrink-0 flex-col justify-between bg-navy text-white lg:flex">
+        <div className="p-5">
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-600 bg-slate-800">
+              <Shield className="h-4 w-4 text-white" />
+            </div>
+            <span className="text-base font-bold tracking-tight">
+              GuardaRed
+            </span>
+          </Link>
+
+          <div className="mt-7">
+            <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+              ESPACIO DE TRABAJO
+            </p>
+            <p className="mt-1 text-sm font-bold text-white">Municipalidad</p>
+          </div>
+
+          <div className="mt-7">
+            <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+              MONITOREO
+            </p>
+            <nav className="mt-2.5 space-y-1 text-xs">
+              <div
+                aria-current="page"
+                className="flex items-center gap-2.5 rounded-lg bg-brand px-3 py-2.5 font-semibold text-white"
+              >
+                <LayoutGrid className="h-4 w-4" />
+                Vista comunal
+              </div>
+              {ticketDestacado && (
+                <Link
+                  href={`/ticket/${ticketDestacado.id}`}
+                  className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-slate-300 transition hover:bg-slate-800/70 hover:text-white"
+                >
+                  <FileText className="h-4 w-4" />
+                  Seguimiento ticket #{ticketDestacado.id}
+                </Link>
+              )}
+              <Link
+                href="/"
+                className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-slate-300 transition hover:bg-slate-800/70 hover:text-white"
+              >
+                <ArrowLeftRight className="h-4 w-4" />
+                Cambiar perfil
+              </Link>
+            </nav>
+          </div>
+
+          <div className="mt-8 rounded-xl border border-slate-800 bg-slate-900/90 p-3.5">
+            <p className="text-[10px] font-bold tracking-wider text-amber-400 uppercase">
+              {modoDemoFallback ? "FALLBACK DEMO ACTIVO" : "ENTORNO OPERATIVO"}
+            </p>
+            <p className="mt-1 text-xs text-slate-300">{estadoConexionTexto}</p>
+          </div>
+        </div>
+      </aside>
+
+      <div className="flex-1 flex flex-col min-w-0">
+        <main className="mx-auto w-full max-w-[1360px] flex-1 space-y-4 p-5 sm:p-7">
+          <header className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-bold tracking-wider text-brand uppercase">
+                03 / MUNICIPALIDAD
+              </p>
+              <h1 className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">
+                Dashboard comunal
+              </h1>
+              <p className="text-xs text-slate-500">
+                Dirección de Aseo y Ornato · Central de monitoreo
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-right">
+              <p className="text-[11px] font-bold tracking-wide text-emerald-800 uppercase">
+                {badgeHeaderTexto}
+              </p>
+              <p className="text-[11px] text-emerald-700">
+                Aprobación humana antes del despacho
+              </p>
+            </div>
+          </header>
+
+          {errorCarga && (
+            <section
+              role="alert"
+              className="flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-riesgo-critico"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{errorCarga}</span>
+            </section>
+          )}
+
+          <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
+              <p className="text-3xl font-bold text-slate-900">
+                {cargando ? "—" : kpis.detectados}
+              </p>
+              <p className="mt-1.5 text-xs text-slate-500">
+                Reportes activos abiertos
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
+              <p className="text-3xl font-bold text-slate-900">
+                {cargando ? "—" : kpis.despachados}
+              </p>
+              <p className="mt-1.5 text-xs text-slate-500">
+                Despachos aprobados
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
+              <p className="text-3xl font-bold text-slate-900">
+                {cargando ? "—" : kpis.oficios}
+              </p>
+              <p className="mt-1.5 text-xs text-slate-500">Oficios emitidos</p>
+            </div>
+            <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
+              <p className="text-3xl font-bold text-slate-900">
+                {cargando ? "—" : kpis.cerrados}
+              </p>
+              <p className="mt-1.5 text-xs text-slate-500">Tickets cerrados</p>
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-amber-200 bg-warning-soft px-5 py-3.5">
+            <p className="text-xs font-bold text-amber-900">
+              {criticosActivos > 0
+                ? `Priorización activa — ${criticosActivos} ${
+                    criticosActivos === 1 ? "punto crítico" : "puntos críticos"
+                  } en seguimiento`
+                : "Monitoreo meteorológico y de arbolado activo"}
+            </p>
+            <p className="mt-0.5 text-[11px] text-amber-800/80">
+              Cálculo de riesgo basado en análisis visual y pronóstico Open-Meteo
+              a 72 h
+            </p>
+          </section>
+
+          <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+            <div className="flex flex-col rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs xl:col-span-8">
+              <div className="mb-3">
+                <h2 className="text-sm font-bold text-slate-900">
+                  Mapa comunal
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {cargando
+                    ? "Cargando reportes desde Supabase..."
+                    : ticketDestacado
+                    ? `Punto #${ticketDestacado.id} seleccionado · ${
+                        ticketDestacado.direccion ??
+                        `${ticketDestacado.lat.toFixed(4)}, ${ticketDestacado.lng.toFixed(4)}`
+                      }`
+                    : "Aún no hay tickets registrados en la base de datos"}
+                </p>
+              </div>
+
+              <div className="relative h-[430px] w-full overflow-hidden rounded-xl border border-slate-200">
+                <MapaComunal
+                  tickets={tickets}
+                  ticketActivo={ticketDestacado}
+                  onSelectTicket={(t) => {
+                    setErrorAprobar(null);
+                    setTicketActivoId(t.id);
+                  }}
+                  onAprobarDespacho={handleAprobarDespacho}
+                  aprobandoId={aprobandoId}
+                  errorAprobar={errorAprobar}
+                />
+
+                {ticketDestacado && (
+                  <div className="pointer-events-none absolute bottom-4 left-1/2 z-[400] -translate-x-1/2">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-[11px] font-bold text-white shadow-md">
+                      #{ticketDestacado.id} ·{" "}
+                      {ticketDestacado.riesgo
+                        ? `RIESGO ${ticketDestacado.riesgo.toUpperCase()}`
+                        : ETIQUETA_ESTADO[ticketDestacado.estado].toUpperCase()}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-4 text-[11px] text-slate-500">
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-riesgo-critico" />
+                  Crítico
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-riesgo-medio" />
+                  Medio
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-riesgo-bajo" />
+                  Bajo
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-riesgo-pendiente" />
+                  Sin evaluar
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs xl:col-span-4">
+              <h2 className="text-sm font-bold text-slate-900">
+                Actividad del agente
+              </h2>
+
+              {ticketDestacado ? (
+                <>
+                  <div className="mt-3 rounded-xl border border-amber-200 bg-warning-card p-3.5">
+                    <p className="text-xs font-bold text-slate-900">
+                      Ticket #{ticketDestacado.id} —{" "}
+                      {ETIQUETA_ESTADO[ticketDestacado.estado]}
+                    </p>
+                    <p className="mt-0.5 text-[10px] font-semibold tracking-wide text-amber-800 uppercase">
+                      {ticketDestacado.jurisdiccion === "municipal"
+                        ? "JURISDICCIÓN MUNICIPAL"
+                        : ticketDestacado.jurisdiccion === "electrica"
+                        ? "JURISDICCIÓN ELÉCTRICA"
+                        : "PENDIENTE DE CLASIFICACIÓN"}
+                    </p>
+                  </div>
+
+                  {ticketDestacado.oficio_url && (
+                    <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                      <p className="text-xs font-semibold text-slate-800">
+                        Oficio municipal generado
+                      </p>
+                      <a
+                        href={ticketDestacado.oficio_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Descargar PDF del oficio
+                      </a>
+                    </div>
+                  )}
+
+                  <p className="mt-4 text-[11px] font-medium text-slate-400">
+                    Flujo automático ilustrativo tras aprobación
+                  </p>
+
+                  <div className="mt-2.5 space-y-2.5">
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                      <p className="text-[11px] font-bold text-brand">Paso 1</p>
+                      <p className="mt-0.5 text-xs font-semibold text-slate-800">
+                        Aprobación municipal registrada en backend
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                      <p className="text-[11px] font-bold text-brand">Paso 2</p>
+                      <p className="mt-0.5 text-xs font-semibold text-slate-800">
+                        Despacho automático por voz (ElevenLabs) a cuadrilla
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                      <p className="text-[11px] font-bold text-brand">Paso 3</p>
+                      <p className="mt-0.5 text-xs font-semibold text-slate-800">
+                        Generación de oficio técnico para distribuidora
+                      </p>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <p className="mt-4 text-xs text-slate-500">
+                  Cuando ingrese un reporte por WhatsApp aparecerá aquí su
+                  estado y trazabilidad.
+                </p>
+              )}
+            </div>
+          </section>
+
+          <footer className="flex items-center justify-between pt-2 text-[11px] text-slate-400">
+            <span>GuardaRed · Panel municipal</span>
+            <span>{estadoConexionTexto}</span>
+          </footer>
+        </main>
+      </div>
+    </div>
+  );
+}
