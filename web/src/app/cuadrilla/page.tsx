@@ -76,6 +76,9 @@ export default function VistaCuadrillaPage() {
   const [enviandoCierre, setEnviandoCierre] = useState(false);
   const [errorCierre, setErrorCierre] = useState<string | null>(null);
   const [mensajeExito, setMensajeExito] = useState<string | null>(null);
+  const [accionOrdenLoading, setAccionOrdenLoading] = useState<"llamar" | "aceptar" | null>(null);
+  const [mensajeAccionOrden, setMensajeAccionOrden] = useState<string | null>(null);
+  const [errorAccionOrden, setErrorAccionOrden] = useState<string | null>(null);
 
   useEffect(() => {
     let montado = true;
@@ -221,6 +224,62 @@ export default function VistaCuadrillaPage() {
     () => ordenes.find((o) => o.id === ordenActivaId) ?? ordenes[0] ?? null,
     [ordenes, ordenActivaId]
   );
+
+
+  const handleReintentarLlamada = async (orden: TicketPublicoCuadrilla) => {
+    setAccionOrdenLoading("llamar");
+    setErrorAccionOrden(null);
+    setMensajeAccionOrden(null);
+    try {
+      const res = await fetch(`${API_URL}/api/tickets/${orden.id}/llamar`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(extraerMensajeError(body, res.status));
+      }
+      setMensajeAccionOrden(`Se solicitó un nuevo intento de llamada para la orden #${orden.id}.`);
+    } catch (e) {
+      setErrorAccionOrden(
+        e instanceof Error ? e.message : "No se pudo reintentar la llamada."
+      );
+    } finally {
+      setAccionOrdenLoading(null);
+    }
+  };
+
+  const handleAceptarOrdenWeb = async (orden: TicketPublicoCuadrilla) => {
+    setAccionOrdenLoading("aceptar");
+    setErrorAccionOrden(null);
+    setMensajeAccionOrden(null);
+    try {
+      const res = await fetch(`${API_URL}/api/tickets/${orden.id}/aceptar-orden`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          aceptado: true,
+          empresa_id: orden.empresa_id ?? 1,
+        }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(extraerMensajeError(body, res.status));
+      }
+      const actualizada: Ticket = await res.json();
+      const { reporter_phone: _omit, ...limpia } = actualizada;
+      void _omit;
+      setOrdenes((prev) =>
+        prev.map((o) => (o.id === limpia.id ? limpia : o))
+      );
+      setMensajeAccionOrden(`Orden #${orden.id} aceptada desde la web. Ya puedes subir la foto del después.`);
+    } catch (e) {
+      setErrorAccionOrden(
+        e instanceof Error ? e.message : "No se pudo aceptar la orden desde la web."
+      );
+    } finally {
+      setAccionOrdenLoading(null);
+    }
+  };
 
   const handleSeleccionarFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
@@ -494,7 +553,7 @@ export default function VistaCuadrillaPage() {
             </section>
 
             {ordenActiva.estado === "aprobado" && (
-              <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 space-y-1.5">
+              <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 space-y-3">
                 <div className="flex items-center gap-2 text-amber-950">
                   <Clock className="h-4 w-4 shrink-0 text-amber-700" />
                   <h3 className="text-sm font-bold">
@@ -502,9 +561,36 @@ export default function VistaCuadrillaPage() {
                   </h3>
                 </div>
                 <p className="text-xs text-amber-900">
-                  El despacho fue aprobado y está pendiente de aceptación por voz
-                  antes de habilitar la carga de evidencia posterior.
+                  El despacho fue aprobado y está pendiente de confirmación por voz. Si la llamada no se concreta, puedes reintentarla o aceptar la orden aquí.
                 </p>
+                {errorAccionOrden && (
+                  <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-riesgo-critico">
+                    {errorAccionOrden}
+                  </p>
+                )}
+                {mensajeAccionOrden && (
+                  <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                    {mensajeAccionOrden}
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    disabled={accionOrdenLoading !== null}
+                    onClick={() => handleReintentarLlamada(ordenActiva)}
+                    className="rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs font-semibold text-amber-950 transition hover:bg-amber-100 disabled:opacity-50"
+                  >
+                    {accionOrdenLoading === "llamar" ? "Llamando..." : "Reintentar llamada"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={accionOrdenLoading !== null}
+                    onClick={() => handleAceptarOrdenWeb(ordenActiva)}
+                    className="rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-brand-hover disabled:opacity-50"
+                  >
+                    {accionOrdenLoading === "aceptar" ? "Aceptando..." : "Aceptar orden desde web"}
+                  </button>
+                </div>
               </section>
             )}
 

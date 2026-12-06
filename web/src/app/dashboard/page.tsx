@@ -43,7 +43,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const USAR_DEMO_FALLBACK = process.env.NEXT_PUBLIC_DEMO_FALLBACK === "1";
 
 const COLUMNAS_DASHBOARD =
-  "id, estado, riesgo, jurisdiccion, direccion, lat, lng, foto_antes_url, foto_despues_url, analisis, clima, oficio_url, comuna_id, riesgo_detalle, empresa_id, created_at, updated_at";
+  "id, estado, riesgo, jurisdiccion, direccion, lat, lng, foto_antes_url, foto_despues_url, analisis, clima, oficio_url, comuna_id, riesgo_detalle, empresa_id, created_at, updated_at, closed_at";
 
 const ETIQUETA_CONTACTO: Record<Contacto, string> = {
   contacto: "Contacto directo",
@@ -342,6 +342,23 @@ export default function DashboardComunalPage() {
     [tickets]
   );
 
+  const tiempoPromedioResolucion = useMemo(() => {
+    const cerradosConFecha = tickets.filter(
+      (t) => t.estado === "cerrado" && t.closed_at && t.created_at
+    );
+    if (cerradosConFecha.length === 0) return "—";
+    const totalMs = cerradosConFecha.reduce((acc, t) => {
+      const inicio = new Date(t.created_at).getTime();
+      const fin = new Date(t.closed_at as string).getTime();
+      if (Number.isNaN(inicio) || Number.isNaN(fin) || fin < inicio) return acc;
+      return acc + (fin - inicio);
+    }, 0);
+    const promedioMin = Math.round(totalMs / cerradosConFecha.length / 60000);
+    if (promedioMin < 60) return `${promedioMin} min`;
+    const horas = (promedioMin / 60).toFixed(1);
+    return `${horas} h`;
+  }, [tickets]);
+
   const criticosActivos = useMemo(
     () =>
       tickets.filter((t) => t.riesgo === "critico" && t.estado !== "cerrado")
@@ -537,6 +554,15 @@ export default function DashboardComunalPage() {
               </p>
               <p className="mt-1.5 text-xs text-slate-500">Tickets cerrados</p>
             </div>
+          </section>
+
+          <section className="rounded-xl border border-slate-200/90 bg-white px-5 py-3.5 shadow-2xs flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-600">
+              Tiempo promedio de resolución
+            </span>
+            <span className="text-sm font-bold text-slate-900">
+              {cargando ? "—" : tiempoPromedioResolucion}
+            </span>
           </section>
 
           <section className="rounded-xl border border-amber-200 bg-warning-soft px-5 py-3.5">

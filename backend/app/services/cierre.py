@@ -13,6 +13,8 @@ Flujo ejecutado en segundo plano tras `POST /api/tickets/{id}/foto-despues`:
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 import logging
 from collections.abc import Callable
 
@@ -177,7 +179,7 @@ def _ejecutar_verificacion(
         try:
             updated = repo.update_ticket(
                 ticket_id,
-                {"estado": "cerrado"},
+                {"estado": "cerrado", "closed_at": datetime.now(timezone.utc).isoformat()},
                 expected_estado="despachado",
             )
         except ConcurrentStateError as exc:

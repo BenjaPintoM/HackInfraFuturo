@@ -167,7 +167,12 @@ def test_cierra_ticket_y_notifica_vecino_si_despejado_y_confiable(
     assert resultado == esperado
     assert descargas == [ticket.foto_despues_url, ticket.foto_antes_url]
     assert recibido_ia == [(b"DESPUES", b"ANTES")]
-    assert repo.updates == [(42, {"estado": "cerrado"}, "despachado")]
+    assert len(repo.updates) == 1
+    assert repo.updates[0][0] == 42
+    assert repo.updates[0][1]["estado"] == "cerrado"
+    assert isinstance(repo.updates[0][1].get("closed_at"), str)
+    assert len(repo.updates[0][1]["closed_at"]) >= 20
+    assert repo.updates[0][2] == "despachado"
     assert repo.tickets[42].estado == "cerrado"
     assert len(wa.cierres) == 1
     assert wa.cierres[0].estado == "cerrado"
@@ -449,7 +454,12 @@ def test_conflicto_concurrente_al_cerrar_no_notifica_al_vecino():
     )
 
     assert resultado == esperado
-    assert repo.updates == [(42, {"estado": "cerrado"}, "despachado")]
+    assert len(repo.updates) == 1
+    assert repo.updates[0][0] == 42
+    assert repo.updates[0][1]["estado"] == "cerrado"
+    assert isinstance(repo.updates[0][1].get("closed_at"), str)
+    assert len(repo.updates[0][1]["closed_at"]) >= 20
+    assert repo.updates[0][2] == "despachado"
     assert wa.cierres == []
     assert wa.mensajes == []
 
