@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
@@ -27,6 +28,7 @@ import {
   type Contacto,
   type TipoLinea,
 } from "@/contracts/typescript/contrato";
+import { fetchUserRole, getRouteForRole } from "@/lib/auth";
 
 const MapaComunal = dynamic(() => import("@/components/MapaComunal"), {
   ssr: false,
@@ -145,6 +147,8 @@ export default function DashboardComunalPage() {
   const [modoDemoFallback, setModoDemoFallback] = useState(false);
   const [estadoRealtime, setEstadoRealtime] =
     useState<EstadoRealtime>("conectando");
+  const router = useRouter();
+  const [autorizado, setAutorizado] = useState(false);
   const [aprobandoId, setAprobandoId] = useState<number | null>(null);
   const [errorAprobar, setErrorAprobar] = useState<string | null>(null);
 
@@ -181,6 +185,28 @@ export default function DashboardComunalPage() {
         if (montado) setCargando(false);
         return;
       }
+
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+
+      if (!montado) return;
+
+      if (sessionError || !session?.user?.id) {
+        router.replace("/");
+        return;
+      }
+
+      const role = await fetchUserRole(session.user.id);
+      if (!montado) return;
+
+      if (role !== "admin_municipal" && role !== "inspector_municipal") {
+        router.replace(getRouteForRole(role));
+        return;
+      }
+
+      setAutorizado(true);
 
       channel = supabase
         .channel("dashboard-tickets-realtime")
@@ -272,7 +298,7 @@ export default function DashboardComunalPage() {
         }
       }
     };
-  }, []);
+  }, [router]);
 
   const handleAprobarDespacho = async (ticketId: number) => {
     setAprobandoId(ticketId);
@@ -373,6 +399,18 @@ export default function DashboardComunalPage() {
         ticketDestacado.estado as (typeof PASOS_SEGUIMIENTO)[number]
       )
     : -1;
+
+  if (!autorizado && !errorCarga && !modoDemoFallback) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="min-h-screen flex items-center justify-center bg-surface-muted text-xs text-slate-500"
+      >
+        Verificando sesión municipal...
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex bg-surface-muted text-ink">
