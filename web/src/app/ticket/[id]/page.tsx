@@ -14,6 +14,7 @@ import {
   WifiOff,
   Download,
   FileText,
+  Star,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import {
@@ -199,6 +200,9 @@ function SeguimientoTicketContenido() {
     ticket.estado as (typeof PASOS_SEGUIMIENTO)[number]
   );
   const badgeRiesgo = ticket.riesgo ? ETIQUETA_RIESGO[ticket.riesgo] : null;
+  // TODO(#61): quitar la extensión cuando TicketPublico incluya puntos_otorgados.
+  const puntosGanados =
+    (ticket as TicketPublico & { puntos_otorgados?: number | null }).puntos_otorgados ?? 0;
   const whatsappHref = construirUrlWhatsapp();
 
   return (
@@ -387,6 +391,25 @@ function SeguimientoTicketContenido() {
                 );
               })}
             </ol>
+          </section>
+        )}
+
+        {puntosGanados > 0 && (
+          <section className="flex items-center gap-3 rounded-2xl border border-green-200 bg-green-50 p-5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-green-100 text-green-800">
+              <Star className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-sm font-bold text-green-900">
+                Este reporte sumó {puntosGanados} {puntosGanados === 1 ? "punto" : "puntos"}
+              </p>
+              <Link
+                href="/recompensas"
+                className="text-xs font-semibold text-green-800 hover:underline"
+              >
+                Ver cómo se suman los puntos
+              </Link>
+            </div>
           </section>
         )}
 

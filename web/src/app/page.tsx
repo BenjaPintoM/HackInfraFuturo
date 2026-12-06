@@ -11,6 +11,9 @@ import {
   verifyEmailOtp,
 } from "@/lib/auth";
 import { getSupabaseClient } from "@/lib/supabase";
+import Link from "next/link";
+import TarjetaRanking from "@/components/gamificacion/TarjetaRanking";
+import { obtenerRanking, type FilaRankingApi } from "@/lib/vecinos";
 
 export default function HomePage() {
   const router = useRouter();
@@ -22,6 +25,19 @@ export default function HomePage() {
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authMessage, setAuthMessage] = useState<string | null>(null);
+
+  const [ranking, setRanking] = useState<FilaRankingApi[]>([]);
+
+  useEffect(() => {
+    let activo = true;
+    const comunaId = Number(process.env.NEXT_PUBLIC_COMUNA_ID) || undefined;
+    obtenerRanking(comunaId).then((filas) => {
+      if (activo) setRanking(filas);
+    });
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   const rawWhatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "";
   const cleanWhatsappNumber = rawWhatsappNumber.replace(/\D/g, "");
@@ -205,6 +221,13 @@ export default function HomePage() {
                   ? "Envía un video y tu ubicación desde WhatsApp."
                   : "Envía un video y tu ubicación desde WhatsApp (configura NEXT_PUBLIC_WHATSAPP_NUMBER para activar el enlace directo)."}
               </p>
+
+              <Link
+                href="/recompensas"
+                className="inline-flex min-h-11 items-center text-xs font-semibold text-whatsapp hover:underline"
+              >
+                Cómo ganar puntos →
+              </Link>
             </div>
 
             <div className="flex items-center gap-3.5 rounded-xl border border-emerald-200/80 bg-white/80 p-3 md:shrink-0">
@@ -376,6 +399,8 @@ export default function HomePage() {
             </p>
           </div>
         </section>
+
+        <TarjetaRanking filas={ranking} />
       </main>
     </div>
   );
