@@ -1,0 +1,20 @@
+{
+  "id": 44,
+  "reporter_phone": "+56911112222",
+  "lat": -38.7311,
+  "lng": -72.5987,
+  "direccion": "Caupolicán 300, Temuco",
+  "comuna_id": 1,
+  "estado": "recibido",
+  "riesgo": null,
+  "riesgo_detalle": null,
+  "jurisdiccion": null,
+  "analisis": null,
+  "clima": null,
+  "empresa_id": null,
+  "foto_antes_url": null,
+  "foto_despues_url": null,
+  "oficio_url": null,
+  "created_at": "2026-12-06T10:25:00-03:00",
+  "updated_at": "2026-12-06T10:25:00-03:00"
+}

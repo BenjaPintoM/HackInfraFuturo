@@ -1,0 +1,66 @@
+name: CI GuardaRed
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    name: Contratos (Python + TS + Sync)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar sincronización de contratos con /web
+        run: |
+          diff -r -x tsconfig.json contracts/typescript web/src/contracts/typescript
+          diff -r contracts/ejemplos web/src/contracts/ejemplos
+      - name: Instalar uv y correr pytest de contratos
+        uses: astral-sh/setup-uv@v5
+      - run: uv run --with pydantic --with jsonschema --with rfc3339-validator --with pytest pytest contracts/python
+      - name: Verificar tipos de contratos TS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npx -y -p typescript@5.6.3 tsc --noEmit -p contracts/typescript/tsconfig.json
+
+  backend:
+    name: Backend FastAPI
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements*.txt
+      - name: Instalar dependencias y correr pytest
+        working-directory: backend
+        run: |
+          pip install -r requirements-dev.txt
+          pytest
+
+  frontend:
+    name: Frontend Next.js
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+      - name: Verificar tipos y lint
+        working-directory: web
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run lint

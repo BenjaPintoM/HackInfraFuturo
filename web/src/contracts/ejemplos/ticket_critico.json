@@ -1,0 +1,41 @@
+{
+  "id": 42,
+  "reporter_phone": "+56912345678",
+  "lat": -38.7359,
+  "lng": -72.5904,
+  "direccion": "Av. Los Aromos 1234, Temuco",
+  "comuna_id": 1,
+  "estado": "analizado",
+  "riesgo": "critico",
+  "riesgo_detalle": {
+    "puntaje_visual": 0.9,
+    "factor_viento": 1.6,
+    "factor_lluvia": 1.2,
+    "indice": 1.73,
+    "nivel": "critico"
+  },
+  "jurisdiccion": "electrica",
+  "analisis": {
+    "escena_valida": true,
+    "contacto": "contacto",
+    "tipo_linea": "media_tension",
+    "follaje": "denso",
+    "confianza": 0.86,
+    "descripcion": "Rama de aromo apoyada sobre línea de media tensión",
+    "fotograma_principal": 1
+  },
+  "clima": {
+    "fuente": "open-meteo",
+    "horizonte_h": 72,
+    "rafaga_max_kmh": 68.4,
+    "hora_rafaga_max": "2026-12-07T15:00:00-03:00",
+    "precipitacion_total_mm": 22.1,
+    "consultado_en": "2026-12-06T10:14:05-03:00"
+  },
+  "empresa_id": null,
+  "foto_antes_url": "https://example.supabase.co/storage/v1/object/public/fotos/antes/42.jpg",
+  "foto_despues_url": null,
+  "oficio_url": null,
+  "created_at": "2026-12-06T10:13:40-03:00",
+  "updated_at": "2026-12-06T10:14:07-03:00"
+}
