@@ -14,14 +14,18 @@ import {
   Clock,
   Wind,
   Sparkles,
-  PhoneCall,
+  ListChecks,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 import {
+  PASOS_SEGUIMIENTO,
   ETIQUETA_ESTADO,
-  COLOR_RIESGO,
   puedeTransicionar,
   type Ticket,
+  type EstadoTicket,
+  type NivelRiesgo,
+  type Contacto,
+  type TipoLinea,
 } from "@/contracts/typescript/contrato";
 
 const MapaComunal = dynamic(() => import("@/components/MapaComunal"), {
@@ -39,22 +43,32 @@ const USAR_DEMO_FALLBACK = process.env.NEXT_PUBLIC_DEMO_FALLBACK === "1";
 const COLUMNAS_DASHBOARD =
   "id, estado, riesgo, jurisdiccion, direccion, lat, lng, foto_antes_url, foto_despues_url, analisis, clima, oficio_url, comuna_id, riesgo_detalle, empresa_id, created_at, updated_at";
 
-const ETIQUETA_CONTACTO: Record<string, string> = {
+const ETIQUETA_CONTACTO: Record<Contacto, string> = {
   contacto: "Contacto directo",
   cerca: "Cerca (<1 m)",
   despejado: "Despejado",
 };
 
-const ETIQUETA_LINEA: Record<string, string> = {
+const ETIQUETA_LINEA: Record<TipoLinea, string> = {
   media_tension: "Media tensión",
   baja_tension: "Baja tensión",
   telecomunicaciones: "Telecomunicaciones",
   desconocida: "Red eléctrica",
 };
 
-function formatearHoraSantiago(iso: string): string {
-  return new Date(iso).toLocaleTimeString("es-CL", {
+const BADGE_RIESGO: Record<NivelRiesgo, { texto: string; clase: string }> = {
+  critico: { texto: "CRÍTICO", clase: "bg-riesgo-critico text-white" },
+  medio: { texto: "MEDIO", clase: "bg-riesgo-medio text-slate-950" },
+  bajo: { texto: "BAJO", clase: "bg-riesgo-bajo text-white" },
+};
+
+type EstadoRealtime = "conectando" | "conectado" | "desconectado";
+
+function formatearFechaHoraSantiago(iso: string): string {
+  return new Date(iso).toLocaleString("es-CL", {
     timeZone: "America/Santiago",
+    day: "2-digit",
+    month: "short",
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -91,98 +105,36 @@ function extraerMensajeError(body: unknown, status: number): string {
   return `Error ${status} al aprobar el despacho`;
 }
 
-interface EventoActividad {
-  id: string;
-  hora: string;
-  titulo: string;
-  detalle: string;
-  completado: boolean;
-}
-
-function construirActividadReal(ticket: Ticket): EventoActividad[] {
-  const eventos: EventoActividad[] = [
-    {
-      id: "recibido",
-      hora: formatearHoraSantiago(ticket.created_at),
-      titulo: "Reporte ciudadano ingresado por WhatsApp",
-      detalle: ticket.direccion ?? `${ticket.lat.toFixed(4)}, ${ticket.lng.toFixed(4)}`,
-      completado: true,
-    },
-  ];
-
-  if (ticket.analisis || ticket.estado !== "recibido") {
-    const confianzaPct =
-      ticket.analisis?.confianza != null
-        ? ` · Confianza IA ${Math.round(ticket.analisis.confianza * 100)}%`
-        : "";
-    const vientoTxt =
-      ticket.clima?.rafaga_max_kmh != null
-        ? ` · Ráfaga ${Math.round(ticket.clima.rafaga_max_kmh)} km/h`
-        : "";
-    eventos.push({
-      id: "analizado",
-      hora: formatearHoraSantiago(ticket.updated_at),
-      titulo:
-        ticket.estado === "descartado"
-          ? "Reporte descartado por validación automática"
-          : `Evaluación IA y clima completada (${
-              ticket.riesgo ? `riesgo ${ticket.riesgo}` : "sin riesgo"
-            })`,
-      detalle: `${
-        ticket.analisis
-          ? ETIQUETA_CONTACTO[ticket.analisis.contacto] ?? ticket.analisis.contacto
-          : "Análisis visual"
-      }${confianzaPct}${vientoTxt}`,
-      completado: true,
-    });
+function describirPasoFlujo(paso: EstadoTicket, ticket: Ticket): string {
+  switch (paso) {
+    case "recibido":
+      return (
+        ticket.direccion ??
+        `${ticket.lat.toFixed(4)}, ${ticket.lng.toFixed(4)}`
+      );
+    case "analizado": {
+      const riesgoTxt = ticket.riesgo
+        ? `Riesgo ${ticket.riesgo}`
+        : "Riesgo no calculado";
+      const confianzaTxt =
+        ticket.analisis?.confianza != null
+          ? ` · IA ${Math.round(ticket.analisis.confianza * 100)}%`
+          : "";
+      const vientoTxt =
+        ticket.clima?.rafaga_max_kmh != null
+          ? ` · Ráfaga ${Math.round(ticket.clima.rafaga_max_kmh)} km/h`
+          : "";
+      return `${riesgoTxt}${confianzaTxt}${vientoTxt}`;
+    }
+    case "aprobado":
+      return "Aprobación municipal registrada";
+    case "despachado":
+      return "Orden aceptada por el jefe de cuadrilla";
+    case "cerrado":
+      return "Trabajo cerrado con evidencia posterior";
+    default:
+      return "";
   }
-
-  if (["aprobado", "despachado", "cerrado"].includes(ticket.estado)) {
-    eventos.push({
-      id: "aprobado",
-      hora: formatearHoraSantiago(ticket.updated_at),
-      titulo: "Despacho aprobado por Dirección de Aseo y Ornato",
-      detalle:
-        ticket.jurisdiccion === "municipal"
-          ? "Asignado a cuadrilla municipal"
-          : ticket.jurisdiccion === "electrica"
-          ? "Derivado a contratista eléctrica"
-          : "Aprobación humana registrada",
-      completado: true,
-    });
-  }
-
-  if (["despachado", "cerrado"].includes(ticket.estado)) {
-    eventos.push({
-      id: "despachado",
-      hora: formatearHoraSantiago(ticket.updated_at),
-      titulo: "Agente de voz despachó orden a cuadrilla en terreno",
-      detalle: "Llamada automatizada ejecutada vía ElevenLabs",
-      completado: true,
-    });
-  }
-
-  if (ticket.oficio_url) {
-    eventos.push({
-      id: "oficio",
-      hora: formatearHoraSantiago(ticket.updated_at),
-      titulo: "Oficio técnico PDF generado",
-      detalle: "Respaldo documental emitido para coordinación",
-      completado: true,
-    });
-  }
-
-  if (ticket.estado === "cerrado") {
-    eventos.push({
-      id: "cerrado",
-      hora: formatearHoraSantiago(ticket.updated_at),
-      titulo: "Trabajo verificado y ticket cerrado",
-      detalle: "Evidencia posterior validada por IA",
-      completado: true,
-    });
-  }
-
-  return eventos;
 }
 
 export default function DashboardComunalPage() {
@@ -191,7 +143,8 @@ export default function DashboardComunalPage() {
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [modoDemoFallback, setModoDemoFallback] = useState(false);
-  const [realtimeConectado, setRealtimeConectado] = useState(false);
+  const [estadoRealtime, setEstadoRealtime] =
+    useState<EstadoRealtime>("conectando");
   const [aprobandoId, setAprobandoId] = useState<number | null>(null);
   const [errorAprobar, setErrorAprobar] = useState<string | null>(null);
 
@@ -221,6 +174,7 @@ export default function DashboardComunalPage() {
         supabase = getSupabaseClient();
       } catch (e) {
         if (!montado) return;
+        setEstadoRealtime("desconectado");
         await activarFallback(
           e instanceof Error ? e.message : "Error de configuración de Supabase"
         );
@@ -268,7 +222,15 @@ export default function DashboardComunalPage() {
         )
         .subscribe((status) => {
           if (!montado) return;
-          setRealtimeConectado(status === "SUBSCRIBED");
+          if (status === "SUBSCRIBED") {
+            setEstadoRealtime("conectado");
+          } else if (
+            status === "CHANNEL_ERROR" ||
+            status === "TIMED_OUT" ||
+            status === "CLOSED"
+          ) {
+            setEstadoRealtime("desconectado");
+          }
         });
 
       const { data, error } = await supabase
@@ -366,30 +328,39 @@ export default function DashboardComunalPage() {
     [tickets, ticketActivoId]
   );
 
-  const eventosActividad = useMemo(
-    () => (ticketDestacado ? construirActividadReal(ticketDestacado) : []),
-    [ticketDestacado]
-  );
-
   const estadoConexionTexto = errorCarga
     ? "Sin conexión a Supabase"
     : modoDemoFallback
     ? "Mostrando contratos de ejemplo"
-    : realtimeConectado
+    : estadoRealtime === "conectado"
     ? "Conectado a Supabase Realtime"
+    : estadoRealtime === "desconectado"
+    ? "Realtime desconectado"
     : "Conectando en tiempo real...";
 
   const badgeHeaderTexto = errorCarga
     ? "ERROR DE CONEXIÓN"
     : modoDemoFallback
     ? "MODO EJEMPLO · CONTRATOS"
-    : realtimeConectado
+    : estadoRealtime === "conectado"
     ? "MONITOREO EN VIVO"
+    : estadoRealtime === "desconectado"
+    ? "REALTIME DESCONECTADO"
     : "SINCRONIZANDO";
 
   const puedeAprobarDestacado = ticketDestacado
     ? puedeTransicionar(ticketDestacado.estado, "aprobado")
     : false;
+
+  const badgeRiesgoDestacado = ticketDestacado?.riesgo
+    ? BADGE_RIESGO[ticketDestacado.riesgo]
+    : null;
+
+  const indiceEstadoDestacado = ticketDestacado
+    ? PASOS_SEGUIMIENTO.indexOf(
+        ticketDestacado.estado as (typeof PASOS_SEGUIMIENTO)[number]
+      )
+    : -1;
 
   return (
     <div className="min-h-screen flex bg-surface-muted text-ink">
@@ -532,7 +503,7 @@ export default function DashboardComunalPage() {
             </p>
           </section>
 
-          {/* GRID MAPA (7 cols) + TARJETA DETALLE Y ACTIVIDAD REAL (5 cols) */}
+          {/* GRID MAPA (7 cols) + TARJETA DETALLE Y FLUJO DE ESTADO (5 cols) */}
           <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
             <div className="flex flex-col rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs xl:col-span-7">
               <div className="mb-3">
@@ -561,15 +532,15 @@ export default function DashboardComunalPage() {
                   }}
                   onAprobarDespacho={handleAprobarDespacho}
                   aprobandoId={aprobandoId}
-                  errorAprobar={errorAprobar}
+                  errorAprobar={null}
                 />
 
                 {ticketDestacado && (
                   <div className="pointer-events-none absolute bottom-4 left-1/2 z-[400] -translate-x-1/2">
                     <span className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-[11px] font-bold text-white shadow-md">
                       #{ticketDestacado.id} ·{" "}
-                      {ticketDestacado.riesgo
-                        ? `RIESGO ${ticketDestacado.riesgo.toUpperCase()}`
+                      {badgeRiesgoDestacado
+                        ? `RIESGO ${badgeRiesgoDestacado.texto}`
                         : ETIQUETA_ESTADO[ticketDestacado.estado].toUpperCase()}
                     </span>
                   </div>
@@ -596,7 +567,7 @@ export default function DashboardComunalPage() {
               </div>
             </div>
 
-            {/* COLUMNA DERECHA: TARJETA DE DETALLE DEL TICKET + ACTIVIDAD REAL DEL AGENTE */}
+            {/* COLUMNA DERECHA: TARJETA DE DETALLE + FLUJO DEL TICKET */}
             <div className="flex flex-col gap-4 xl:col-span-5">
               {/* 1. Tarjeta lateral de detalle del ticket */}
               <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-3.5">
@@ -614,14 +585,11 @@ export default function DashboardComunalPage() {
                     </h2>
                   </div>
 
-                  {ticketDestacado?.riesgo && (
+                  {badgeRiesgoDestacado && (
                     <span
-                      style={{
-                        backgroundColor: COLOR_RIESGO[ticketDestacado.riesgo],
-                      }}
-                      className="rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white uppercase"
+                      className={`${badgeRiesgoDestacado.clase} rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase`}
                     >
-                      {ticketDestacado.riesgo}
+                      {badgeRiesgoDestacado.texto}
                     </span>
                   )}
                 </div>
@@ -655,7 +623,7 @@ export default function DashboardComunalPage() {
                             ? `${
                                 ETIQUETA_CONTACTO[
                                   ticketDestacado.analisis.contacto
-                                ] ?? ticketDestacado.analisis.contacto
+                                ]
                               } (${Math.round(
                                 ticketDestacado.analisis.confianza * 100
                               )}%)`
@@ -663,9 +631,11 @@ export default function DashboardComunalPage() {
                         </p>
                         {ticketDestacado.analisis && (
                           <p className="text-[11px] text-slate-500">
-                            {ETIQUETA_LINEA[
-                              ticketDestacado.analisis.tipo_linea
-                            ] ?? ticketDestacado.analisis.tipo_linea}
+                            {
+                              ETIQUETA_LINEA[
+                                ticketDestacado.analisis.tipo_linea
+                              ]
+                            }
                           </p>
                         )}
                       </div>
@@ -748,46 +718,92 @@ export default function DashboardComunalPage() {
                 )}
               </div>
 
-              {/* 2. Panel de actividad en tiempo real */}
+              {/* 2. Checklist de estado del ticket */}
               <div className="flex-1 rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-bold text-slate-900">
-                    Actividad del agente en tiempo real
+                    Progreso del ticket
                   </h2>
                   <span className="inline-flex items-center gap-1 text-[11px] font-medium text-brand">
-                    <PhoneCall className="h-3 w-3" />
-                    Trazabilidad
+                    <ListChecks className="h-3.5 w-3.5" />
+                    Flujo operativo
                   </span>
                 </div>
 
-                {eventosActividad.length > 0 ? (
-                  <ol className="mt-3.5 space-y-2.5">
-                    {eventosActividad.map((ev) => (
-                      <li
-                        key={ev.id}
-                        className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3"
-                      >
-                        {ev.completado ? (
-                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                        ) : (
-                          <Clock className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs font-semibold text-slate-800">
-                              {ev.titulo}
-                            </p>
-                            <span className="shrink-0 text-[10px] font-bold text-brand">
-                              {ev.hora}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 text-[11px] text-slate-500">
-                            {ev.detalle}
-                          </p>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
+                {ticketDestacado ? (
+                  ticketDestacado.estado === "descartado" ? (
+                    <div className="mt-3.5 space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
+                      <p className="font-bold">
+                        {ETIQUETA_ESTADO.descartado}
+                      </p>
+                      <p>
+                        Recibido el{" "}
+                        {formatearFechaHoraSantiago(ticketDestacado.created_at)}
+                      </p>
+                      <p>
+                        Última actualización ·{" "}
+                        {formatearFechaHoraSantiago(ticketDestacado.updated_at)}
+                      </p>
+                    </div>
+                  ) : (
+                    <ol className="mt-3.5 space-y-2.5">
+                      {PASOS_SEGUIMIENTO.map(
+                        (paso: EstadoTicket, idx: number) => {
+                          const completado = idx <= indiceEstadoDestacado;
+                          const esActual = idx === indiceEstadoDestacado;
+                          const marcaTiempo =
+                            paso === "recibido"
+                              ? formatearFechaHoraSantiago(
+                                  ticketDestacado.created_at
+                                )
+                              : esActual
+                              ? `Última actualización · ${formatearFechaHoraSantiago(
+                                  ticketDestacado.updated_at
+                                )}`
+                              : null;
+
+                          return (
+                            <li
+                              key={paso}
+                              aria-current={esActual ? "step" : undefined}
+                              className={`flex items-start gap-2.5 rounded-xl border p-3 ${
+                                completado
+                                  ? "border-slate-200 bg-slate-50/70"
+                                  : "border-slate-100 bg-white opacity-60"
+                              }`}
+                            >
+                              {completado ? (
+                                <CheckCircle2
+                                  className={`mt-0.5 h-4 w-4 shrink-0 ${
+                                    esActual
+                                      ? "text-brand"
+                                      : "text-emerald-600"
+                                  }`}
+                                />
+                              ) : (
+                                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center justify-between gap-1">
+                                  <p className="text-xs font-semibold text-slate-800">
+                                    {ETIQUETA_ESTADO[paso]}
+                                  </p>
+                                  {marcaTiempo && (
+                                    <span className="text-[10px] font-semibold text-brand">
+                                      {marcaTiempo}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-0.5 text-[11px] text-slate-500">
+                                  {describirPasoFlujo(paso, ticketDestacado)}
+                                </p>
+                              </div>
+                            </li>
+                          );
+                        }
+                      )}
+                    </ol>
+                  )
                 ) : (
                   <p className="mt-3 text-xs text-slate-500">
                     Sin eventos registrados todavía.
