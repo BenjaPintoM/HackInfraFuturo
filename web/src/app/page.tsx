@@ -3,34 +3,34 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
-import { Search, Building2, CheckCircle2 } from "lucide-react";
+import { Search, Building2 } from "lucide-react";
 
 export default function HomePage() {
   const router = useRouter();
   const [ticketId, setTicketId] = useState("");
+  const [ticketError, setTicketError] = useState(false);
   const [email, setEmail] = useState("");
-  const [magicLinkSent, setMagicLinkSent] = useState(false);
 
-  const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "";
-  const hasWhatsappConfigured = Boolean(whatsappNumber);
+  const rawWhatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "";
+  const cleanWhatsappNumber = rawWhatsappNumber.replace(/\D/g, "");
+  const whatsappText =
+    process.env.NEXT_PUBLIC_WHATSAPP_TEXTO ||
+    "Hola GuardaRed, quiero reportar una rama cerca del tendido eléctrico.";
+
+  const hasWhatsappConfigured = Boolean(cleanWhatsappNumber);
   const whatsappUrl = hasWhatsappConfigured
-    ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
-        "Hola GuardaRed, quiero reportar una rama cerca del tendido eléctrico."
-      )}`
+    ? `https://wa.me/${cleanWhatsappNumber}?text=${encodeURIComponent(whatsappText)}`
     : "#";
 
   const handleBuscarTicket = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanId = ticketId.trim().replace(/^#/, "");
-    if (!cleanId) return;
+    if (!/^\d+$/.test(cleanId)) {
+      setTicketError(true);
+      return;
+    }
+    setTicketError(false);
     router.push(`/ticket/${cleanId}`);
-  };
-
-  const handleEnviarEnlace = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim()) return;
-    // TODO: Conectar con supabase.auth.signInWithOtp({ email })
-    setMagicLinkSent(true);
   };
 
   const scrollToLogin = () => {
@@ -39,11 +39,9 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f8fafc]">
-      {/* HERO OSCURO */}
-      <section className="bg-[#0B1220] text-white">
+    <div className="min-h-screen flex flex-col bg-background">
+      <section className="bg-navy text-white">
         <div className="mx-auto max-w-6xl px-5 pt-6 pb-14 sm:px-8 sm:pt-8 sm:pb-16">
-          {/* Barra superior */}
           <header className="flex items-center justify-between">
             <span className="text-lg font-bold tracking-tight text-white">
               GuardaRed
@@ -56,7 +54,6 @@ export default function HomePage() {
             </button>
           </header>
 
-          {/* Título principal */}
           <div className="mt-10 max-w-3xl sm:mt-14">
             <p className="text-[11px] font-semibold tracking-widest text-emerald-400 uppercase">
               INTELIGENCIA TERRITORIAL / CHILE
@@ -71,13 +68,11 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* CONTENIDO PRINCIPAL */}
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 sm:px-8 sm:py-10 space-y-6">
-        {/* BANNER WHATSAPP (PARA VECINAS Y VECINOS) */}
         <section className="rounded-2xl border border-emerald-200 bg-[#EAF6EE] p-5 sm:p-7">
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="flex-1 space-y-3">
-              <p className="text-[11px] font-bold tracking-wider text-[#15803D] uppercase">
+              <p className="text-[11px] font-bold tracking-wider text-whatsapp uppercase">
                 PARA VECINAS Y VECINOS
               </p>
 
@@ -85,7 +80,7 @@ export default function HomePage() {
                 href={whatsappUrl}
                 target={hasWhatsappConfigured ? "_blank" : undefined}
                 rel="noopener noreferrer"
-                className="flex w-full items-center justify-center rounded-xl bg-[#15803D] px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#166534]"
+                className="flex w-full items-center justify-center rounded-xl bg-whatsapp px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#166534]"
               >
                 Reportar un riesgo por WhatsApp
               </a>
@@ -95,7 +90,6 @@ export default function HomePage() {
               </p>
             </div>
 
-            {/* Bloque QR */}
             <div className="flex items-center gap-3.5 rounded-xl border border-emerald-200/80 bg-white/80 p-3 md:shrink-0">
               <div className="rounded-lg bg-white p-1.5 shadow-xs">
                 <QRCodeSVG
@@ -109,19 +103,17 @@ export default function HomePage() {
                   {hasWhatsappConfigured ? "Escanea para reportar" : "QR de demostración"}
                 </p>
                 <p className="text-slate-500">
-                  {hasWhatsappConfigured ? "Abre chat directo" : "Sin número configurado"}
+                  {hasWhatsappConfigured ? "Abre chat con código sandbox" : "Sin número configurado"}
                 </p>
               </div>
             </div>
           </div>
         </section>
 
-        {/* GRID DE 2 COLUMNAS: SEGUIMIENTO E INGRESO INSTITUCIONAL */}
         <section className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          {/* Tarjeta Izquierda: ¿Tienes un ticket? */}
           <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7">
             <div>
-              <div className="mb-3 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-[#0057FF]">
+              <div className="mb-3 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-brand">
                 <Search className="h-4 w-4" />
               </div>
               <h2 className="text-lg font-bold text-slate-900">
@@ -140,14 +132,26 @@ export default function HomePage() {
                     type="text"
                     inputMode="numeric"
                     value={ticketId}
-                    onChange={(e) => setTicketId(e.target.value)}
+                    onChange={(e) => {
+                      setTicketId(e.target.value);
+                      if (ticketError) setTicketError(false);
+                    }}
                     placeholder="Ej: 4092"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-8 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0057FF] focus:bg-white focus:outline-none"
+                    className={`w-full rounded-xl border bg-slate-50 py-3 pl-8 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none ${
+                      ticketError
+                        ? "border-riesgo-critico focus:border-riesgo-critico"
+                        : "border-slate-200 focus:border-brand"
+                    }`}
                   />
                 </div>
+                {ticketError && (
+                  <p className="text-xs text-riesgo-critico">
+                    Ingresa un número de ticket válido (solo dígitos).
+                  </p>
+                )}
                 <button
                   type="submit"
-                  className="w-full rounded-xl bg-[#0057FF] py-3 text-sm font-semibold text-white transition hover:bg-[#0044cc]"
+                  className="w-full rounded-xl bg-brand py-3 text-sm font-semibold text-white transition hover:bg-brand-hover"
                 >
                   Ver seguimiento
                 </button>
@@ -159,14 +163,18 @@ export default function HomePage() {
             </p>
           </div>
 
-          {/* Tarjeta Derecha: Iniciar sesión */}
           <div
             id="login-card"
             className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7"
           >
             <div>
-              <div className="mb-3 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-[#0057FF]">
-                <Building2 className="h-4 w-4" />
+              <div className="mb-3 flex items-center justify-between">
+                <div className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-brand">
+                  <Building2 className="h-4 w-4" />
+                </div>
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                  Próximamente
+                </span>
               </div>
               <h2 className="text-lg font-bold text-slate-900">
                 Iniciar sesión
@@ -175,41 +183,23 @@ export default function HomePage() {
                 Acceso para municipalidades y empresas contratistas.
               </p>
 
-              {magicLinkSent ? (
-                <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
-                  <div className="flex items-center gap-2 font-semibold">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    Enlace de acceso enviado
-                  </div>
-                  <p className="mt-1 text-emerald-700">
-                    Revisa la bandeja de <strong>{email}</strong> para ingresar sin contraseña.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setMagicLinkSent(false)}
-                    className="mt-2 font-semibold text-emerald-800 underline"
-                  >
-                    Usar otro correo
-                  </button>
-                </div>
-              ) : (
-                <form onSubmit={handleEnviarEnlace} className="mt-5 space-y-3">
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Correo electrónico"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0057FF] focus:bg-white focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="w-full rounded-xl bg-[#0057FF] py-3 text-sm font-semibold text-white transition hover:bg-[#0044cc]"
-                  >
-                    Enviar enlace de acceso
-                  </button>
-                </form>
-              )}
+              <div className="mt-5 space-y-3">
+                <input
+                  type="email"
+                  disabled
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Correo electrónico"
+                  className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-400 placeholder:text-slate-400"
+                />
+                <button
+                  type="button"
+                  disabled
+                  className="w-full cursor-not-allowed rounded-xl bg-slate-300 py-3 text-sm font-semibold text-slate-600"
+                >
+                  Próximamente (en integración)
+                </button>
+              </div>
             </div>
 
             <p className="mt-4 text-[11px] text-slate-400">
