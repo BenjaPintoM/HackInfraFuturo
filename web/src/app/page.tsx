@@ -13,7 +13,6 @@ import {
 import { getSupabaseClient } from "@/lib/supabase";
 import { Navbar } from "@/components/Navbar";
 import { Button, clasesBoton } from "@/components/ui";
-import { prefiereMenosMovimiento } from "@/lib/mapa";
 import Link from "next/link";
 import TarjetaRanking from "@/components/gamificacion/TarjetaRanking";
 import { obtenerRanking, type FilaRankingApi } from "@/lib/vecinos";
@@ -92,12 +91,6 @@ export default function HomePage() {
     router.push(`/ticket/${cleanId}`);
   };
 
-  const scrollToLogin = () => {
-    const el = document.getElementById("login-card");
-    el?.scrollIntoView({ behavior: prefiereMenosMovimiento() ? "auto" : "smooth" });
-    document.getElementById("login-email")?.focus({ preventScroll: true });
-  };
-
   const handleSendMagicLink = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
@@ -171,7 +164,7 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <Navbar variant="dark" onIngresar={scrollToLogin} />
+      <Navbar variant="dark" sinIngresar />
       <section className="bg-navy text-white">
         <div className="mx-auto max-w-6xl px-5 pt-6 pb-12 sm:px-8 sm:pt-10 sm:pb-16">
           <div className="max-w-3xl">

@@ -16,13 +16,13 @@ import { fetchUserRole, getRouteForRole, type UserRole } from "@/lib/auth";
 export function Navbar({
   variant = "light",
   etiqueta,
-  onIngresar,
+  sinIngresar = false,
 }: {
   variant?: "light" | "dark";
   /** Texto junto al logotipo, p. ej. "Cuadrilla". */
   etiqueta?: string;
-  /** Si se entrega, "Ingresar" ejecuta esto en vez de navegar (homepage). */
-  onIngresar?: () => void;
+  /** Oculta "Ingresar" (homepage: el formulario de acceso ya está en la página). */
+  sinIngresar?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -164,17 +164,7 @@ export function Navbar({
               <LogOut className="h-4 w-4" aria-hidden="true" />
               Cerrar sesión
             </button>
-          ) : onIngresar ? (
-            <button
-              type="button"
-              onClick={onIngresar}
-              className={`inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold transition ${
-                oscuro ? "border border-slate-600 text-white hover:bg-slate-800" : "bg-navy text-white hover:bg-slate-800"
-              }`}
-            >
-              Ingresar
-            </button>
-          ) : (
+          ) : sinIngresar ? null : (
             <Link
               href="/#login-card"
               className={`inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold transition ${
