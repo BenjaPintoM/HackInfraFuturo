@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     # URLs base
     app_base_url: str = "http://localhost:3000"
     backend_base_url: str = "http://localhost:8000"
+    cors_origins: str = ""  # orígenes CORS extra separados por coma (opcional, #53)
 
     # Supabase
     supabase_url: str = ""

@@ -1,0 +1,107 @@
+name: Deploy Backend (Cloud Run)
+
+on:
+  workflow_dispatch:
+    inputs:
+      min_instances:
+        description: "Instancias mínimas (0 = $0/mes capa gratuita; 1 = sin cold start durante demo)"
+        required: true
+        default: "0"
+        type: choice
+        options:
+          - "0"
+          - "1"
+      demo_mode:
+        description: "Valor de DEMO (0 = servicios reales, 1 = caché demo)"
+        required: true
+        default: "0"
+        type: choice
+        options:
+          - "0"
+          - "1"
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    name: Build y Deploy en Cloud Run
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GCP_REGION: southamerica-west1
+      AR_REPO: guardared
+      SERVICE_NAME: guardared-backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Autenticar en Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Configurar gcloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configurar Docker para Artifact Registry
+        run: gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+
+      - name: Build y push de la imagen desde la raíz del repo
+        env:
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+        run: |
+          IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPO}/${SERVICE_NAME}:${GITHUB_SHA::7}"
+          docker build -f backend/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "IMAGE_URI=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Desplegar servicio en Cloud Run
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ env.SERVICE_NAME }}
+          region: ${{ env.GCP_REGION }}
+          image: ${{ env.IMAGE_URI }}
+          flags: >-
+            --allow-unauthenticated
+            --port=8080
+            --cpu=1
+            --memory=1Gi
+            --no-cpu-throttling
+            --cpu-boost
+            --min-instances=${{ inputs.min_instances }}
+            --max-instances=1
+            --concurrency=20
+            --timeout=300
+          env_vars: |
+            DEMO=${{ inputs.demo_mode }}
+            DEMO_CACHE_DIR=demo_cache
+            APP_BASE_URL=${{ vars.APP_BASE_URL }}
+            BACKEND_BASE_URL=${{ vars.BACKEND_BASE_URL }}
+            CORS_ORIGINS=${{ vars.CORS_ORIGINS }}
+            SUPABASE_URL=${{ secrets.SUPABASE_URL }}
+            SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+            SUPABASE_SERVICE_ROLE_KEY=${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+            SUPABASE_STORAGE_BUCKET=fotos
+            VISION_PROVIDERS=gemini
+            GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
+            GEMINI_VISION_MODEL=gemini-3.5-flash-lite
+            GEMINI_TEXT_MODEL=gemini-3.5-flash-lite
+            OFICIO_MUNICIPALIDAD=Ilustre Municipalidad de Las Condes
+            WHATSAPP_PROVIDER=meta
+            WHATSAPP_TOKEN=${{ secrets.WHATSAPP_TOKEN }}
+            WHATSAPP_PHONE_NUMBER_ID=${{ secrets.WHATSAPP_PHONE_NUMBER_ID }}
+            WHATSAPP_APP_SECRET=${{ secrets.WHATSAPP_APP_SECRET }}
+            WHATSAPP_VERIFY_TOKEN=${{ secrets.WHATSAPP_VERIFY_TOKEN }}
+            WHATSAPP_GRAPH_VERSION=v25.0
+            CUADRILLA_WHATSAPP_PHONE=${{ secrets.CUADRILLA_WHATSAPP_PHONE }}
+            ELEVENLABS_API_KEY=${{ secrets.ELEVENLABS_API_KEY }}
+            ELEVENLABS_AGENT_ID=${{ secrets.ELEVENLABS_AGENT_ID }}
+            ELEVENLABS_AGENT_PHONE_NUMBER_ID=
+            JEFE_CUADRILLA_PHONE=${{ secrets.JEFE_CUADRILLA_PHONE }}
+            JEFE_CUADRILLA_EMPRESA_ID=1
+            TOOL_SECRET=${{ secrets.TOOL_SECRET }}
+            ADMIN_SECRET=${{ secrets.ADMIN_SECRET }}
+            COMUNA_ID_POR_DEFECTO=1
+            NOMINATIM_USER_AGENT=GuardaRed-HackInfraFuturo/0.1

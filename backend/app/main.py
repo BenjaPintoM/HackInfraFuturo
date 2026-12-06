@@ -16,9 +16,24 @@ app = FastAPI(
     version="0.1.0",
 )
 
+def construir_origenes_cors(app_base_url: str, cors_origins: str = "") -> list[str]:
+    """Devuelve los orígenes CORS normalizados (sin `/` final ni duplicados)."""
+    candidatos = [
+        app_base_url,
+        *cors_origins.split(","),
+        "http://localhost:3000",
+    ]
+    origenes: list[str] = []
+    for raw in candidatos:
+        limpio = raw.strip().rstrip("/")
+        if limpio and limpio not in origenes:
+            origenes.append(limpio)
+    return origenes
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.app_base_url, "http://localhost:3000"],
+    allow_origins=construir_origenes_cors(settings.app_base_url, settings.cors_origins),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
