@@ -46,8 +46,10 @@ def firmar(cuerpo: bytes, secreto=SECRETO):
 
 @pytest.fixture
 def enviados(monkeypatch):
+    """Mensajes que el webhook manda a la ingesta (en segundo plano)."""
     lista = []
-    monkeypatch.setattr(whatsapp, "enviar_whatsapp", lambda tel, msg: lista.append((tel, msg)))
+    monkeypatch.setattr(whatsapp, "procesar_mensaje", lista.append)
+    monkeypatch.setattr(whatsapp, "_vistos", whatsapp.OrderedDict())
     return lista
 
 
@@ -89,20 +91,18 @@ def test_verificacion_sin_token_configurado_403(client, monkeypatch):
 
 # --- Mensajes entrantes ---
 
-def test_texto_responde_bienvenida(client, enviados):
-    r = post(client, payload(texto()))
+def test_mensajes_pasan_a_la_ingesta(client, enviados):
+    r = post(client, payload(texto(), video(), ubicacion()))
     assert r.status_code == 200
-    assert enviados == [("+56912345678", enviados[0][1])] and enviados[0][1].startswith("Hola")
+    assert [(m.tipo, m.telefono) for m in enviados] == [
+        ("text", "+56912345678"), ("video", "+56912345678"), ("location", "+56912345678")]
+    assert enviados[1].media_id == "MEDIA1" and enviados[2].lat == -38.7359
 
 
-def test_video_pide_ubicacion(client, enviados):
+def test_reintento_de_meta_no_duplica(client, enviados):
     post(client, payload(video()))
-    assert "Video recibido" in enviados[0][1] and "Ubicación" in enviados[0][1]
-
-
-def test_ubicacion(client, enviados):
-    post(client, payload(ubicacion()))
-    assert "-38.73590" in enviados[0][1]
+    post(client, payload(video()))  # mismo wamid
+    assert len(enviados) == 1
 
 
 def test_avisos_de_estado_no_responden(client, enviados):
