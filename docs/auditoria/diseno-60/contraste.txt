@@ -1,0 +1,330 @@
+============================================================
+COLOR CONTRAST CHECK REPORT
+============================================================
+Generated: 2026-12-06T05:35:06.518671
+WCAG Level: AA
+
+Accessibility Grade: C
+Compliance Rate: 82.5%
+Total pairs: 57 | Pass: 47 | Fail: 10
+
+  [PASS] /cuadrilla "GuardaRed · Cuadrilla" 14px/700
+    FG: #ffffff  BG: #0b1320
+    Ratio: 18.61:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /cuadrilla "Inicio" 12px/400
+    FG: #cad5e2  BG: #0b1320
+    Ratio: 12.52:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /cuadrilla "Cerrar sesión" 12px/400
+    FG: #e2e8f0  BG: #0b1320
+    Ratio: 15.1:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [FAIL] /cuadrilla "Órdenes asignadas" 12px/700
+    FG: #62748e  BG: #f4f6f9
+    Ratio: 4.4:1 (required: 4.5:1)
+    AA normal: N | AA large: Y | AAA normal: N | AAA large: N
+    Suggested FG: #60728c (ratio: 4.53:1)
+    Suggested BG: #f7f9fb (ratio: 4.51:1)
+
+  [FAIL] /cuadrilla "En terreno" 11px/400
+    FG: #90a1b9  BG: #f4f6f9
+    Ratio: 2.43:1 (required: 4.5:1)
+    AA normal: N | AA large: N | AAA normal: N | AAA large: N
+    Suggested FG: #667283 (ratio: 4.51:1)
+    Suggested BG: #373738 (ratio: 4.52:1)
+
+  [PASS] /cuadrilla "Orden #" 12px/700
+    FG: #1d293d  BG: #ffffff
+    Ratio: 14.62:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /cuadrilla "Resuelto" (pestaña) 10px/400
+    FG: #62748e  BG: #ffffff
+    Ratio: 4.76:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /cuadrilla "Orden #" activa 12px/700
+    FG: #ffffff  BG: #0057ff
+    Ratio: 5.52:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /cuadrilla "Cuadrilla en camino" activa 10px/400
+    FG: #dceafe  BG: #0057ff
+    Ratio: 4.53:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /cuadrilla "ORDEN DE TRABAJO #" 11px/700
+    FG: #0057ff  BG: #ffffff
+    Ratio: 5.52:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /cuadrilla dirección 18px/700
+    FG: #0f172c  BG: #ffffff
+    Ratio: 17.81:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [FAIL] /cuadrilla badge "BAJO" 10px/700
+    FG: #ffffff  BG: #16a34a
+    Ratio: 3.3:1 (required: 4.5:1)
+    AA normal: N | AA large: Y | AAA normal: N | AAA large: N
+    Suggested FG: #272727 (ratio: 4.53:1)
+    Suggested BG: #12883e (ratio: 4.55:1)
+
+  [PASS] /cuadrilla descripción IA 12px/400
+    FG: #314158  BG: #f8fafc
+    Ratio: 9.9:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /cuadrilla "Foto enviada, en verificación" 10px/700
+    FG: #7c3306  BG: #fef3c6
+    Ratio: 8.08:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /cuadrilla "Tomar foto o seleccionar imagen" 12px/600
+    FG: #1d293d  BG: #f8fafc
+    Ratio: 13.97:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [FAIL] /cuadrilla "JPEG, PNG o WebP · Máximo 10 MB" 11px/400
+    FG: #90a1b9  BG: #f8fafc
+    Ratio: 2.51:1 (required: 4.5:1)
+    AA normal: N | AA large: N | AAA normal: N | AAA large: N
+    Suggested FG: #687485 (ratio: 4.54:1)
+    Suggested BG: #363737 (ratio: 4.54:1)
+
+  [PASS] /ticket Navbar "Inicio" 14px/500
+    FG: #45556c  BG: #ffffff
+    Ratio: 7.58:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /ticket "Ticket #" 24px/700
+    FG: #0f172c  BG: #ffffff
+    Ratio: 17.81:1 (required: 3.0:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /ticket badge "Riesgo crítico" 12px/700
+    FG: #ffffff  BG: #dc2626
+    Ratio: 4.83:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [FAIL] /ticket "Reportado el …" 11px/400
+    FG: #90a1b9  BG: #ffffff
+    Ratio: 2.63:1 (required: 4.5:1)
+    AA normal: N | AA large: N | AAA normal: N | AAA large: N
+    Suggested FG: #6b7789 (ratio: 4.54:1)
+    Suggested BG: #373737 (ratio: 4.53:1)
+
+  [PASS] /ticket botón "Ir a ticket" 12px/600
+    FG: #314158  BG: #f1f5f9
+    Ratio: 9.45:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /ticket "Oficio de respaldo disponible" 14px/700
+    FG: #002c22  BG: #f0fdf7
+    Ratio: 14.53:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /ticket texto oficio 12px/400
+    FG: #006045  BG: #f0fdf7
+    Ratio: 7.28:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /ticket "Descargar oficio (PDF)" 14px/600
+    FG: #ffffff  BG: #007a55
+    Ratio: 5.36:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /ticket "Después de la poda" 11px/600
+    FG: #007a55  BG: #ffffff
+    Ratio: 5.36:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [FAIL] /ticket placeholder "Ej. 4092"
+    FG: #868a94  BG: #ffffff
+    Ratio: 3.46:1 (required: 4.5:1)
+    AA normal: N | AA large: Y | AAA normal: N | AAA large: N
+    Suggested FG: #73767f (ratio: 4.54:1)
+    Suggested BG: #232323 (ratio: 4.55:1)
+
+  [FAIL] /ticket borde input "Ej. 4092"
+    FG: #cad5e2  BG: #ffffff
+    Ratio: 1.49:1 (required: 3.0:1)
+    AA normal: N | AA large: N | AAA normal: N | AAA large: N
+    Suggested FG: #8d959e (ratio: 3.03:1)
+    Suggested BG: #777777 (ratio: 3.01:1)
+
+  [PASS] /ticket/999999 "No encontramos el ticket" 20px/700
+    FG: #0f172c  BG: #f8fafc
+    Ratio: 17.02:1 (required: 3.0:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /ticket/999999 texto de ayuda 14px/400
+    FG: #62748e  BG: #f8fafc
+    Ratio: 4.55:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] / "Ingresar" (cabecera) 12px/500
+    FG: #e2e8f0  BG: #172234
+    Ratio: 12.96:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] / "INTELIGENCIA TERRITORIAL / CHILE" 11px/600
+    FG: #00d492  BG: #0b1320
+    Ratio: 9.6:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] / título hero 42px/700
+    FG: #ffffff  BG: #0b1320
+    Ratio: 18.61:1 (required: 3.0:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] / "PARA VECINAS Y VECINOS" 11px/700
+    FG: #15803d  BG: #eaf6ee
+    Ratio: 4.52:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] / "Reportar un riesgo por WhatsApp" 14px/600
+    FG: #ffffff  BG: #15803d
+    Ratio: 5.02:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] / "Envía un video y tu ubicación…" 12px/400
+    FG: #45556c  BG: #eaf6ee
+    Ratio: 6.83:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] / "Escanea para reportar" 11px/600
+    FG: #1d293d  BG: #fbfdfc
+    Ratio: 14.31:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] / "Abre el chat de GuardaRed" 11px/400
+    FG: #62748e  BG: #fbfdfc
+    Ratio: 4.66:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] / "Sin contraseña" 11px/500
+    FG: #007a55  BG: #ecfdf5
+    Ratio: 5.09:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [FAIL] / borde input "Ej: 4092"
+    FG: #e2e8f0  BG: #ffffff
+    Ratio: 1.23:1 (required: 3.0:1)
+    AA normal: N | AA large: N | AAA normal: N | AAA large: N
+    Suggested FG: #91959a (ratio: 3.01:1)
+    Suggested BG: #848484 (ratio: 3.03:1)
+
+  [PASS] / error "Ingresa un número de ticket válido" 12px/400
+    FG: #dc2626  BG: #ffffff
+    Ratio: 4.83:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] / borde input con error
+    FG: #dc2626  BG: #ffffff
+    Ratio: 4.83:1 (required: 3.0:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /dashboard "ESPACIO DE TRABAJO" 10px/600
+    FG: #90a1b9  BG: #0b1320
+    Ratio: 7.08:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "ENTORNO OPERATIVO" 10px/700
+    FG: #ffb900  BG: #0f172a
+    Ratio: 10.36:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "Conectado a Supabase Realtime" 12px/400
+    FG: #cad5e2  BG: #0f172a
+    Ratio: 12.01:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "03 / MUNICIPALIDAD" 11px/700
+    FG: #0057ff  BG: #f4f6f9
+    Ratio: 5.09:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /dashboard "Dashboard comunal" 24px/700
+    FG: #0f172c  BG: #f4f6f9
+    Ratio: 16.45:1 (required: 3.0:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "MONITOREO EN VIVO" 11px/700
+    FG: #006045  BG: #edfcf5
+    Ratio: 7.19:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard "Aprobación humana antes del despacho" 11px/400
+    FG: #24775f  BG: #edfcf5
+    Ratio: 5.12:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /dashboard "Priorización activa…" 12px/700
+    FG: #7c3306  BG: #fef6e7
+    Ratio: 8.38:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [FAIL] /dashboard "Cálculo de riesgo basado en…" 11px/400
+    FG: #aa602d  BG: #fef6e7
+    Ratio: 4.42:1 (required: 4.5:1)
+    AA normal: N | AA large: Y | AAA normal: N | AAA large: N
+    Suggested FG: #a85f2c (ratio: 4.51:1)
+    Suggested BG: #fef9ee (ratio: 4.52:1)
+
+  [PASS] /dashboard "Reporte recibido" 12px/600
+    FG: #1d293d  BG: #fafbfd
+    Ratio: 14.12:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] /dashboard fecha en línea de tiempo 10px/600
+    FG: #0057ff  BG: #fafbfd
+    Ratio: 5.33:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] /dashboard dirección en línea de tiempo 11px/400
+    FG: #62748e  BG: #fafbfd
+    Ratio: 4.6:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: N | AAA large: Y
+
+  [PASS] token riesgo-medio + text-slate-950 (badge) 12px/700
+    FG: #020618  BG: #f59e0b
+    Ratio: 9.39:1 (required: 4.5:1)
+    AA normal: Y | AA large: Y | AAA normal: Y | AAA large: Y
+
+  [PASS] token riesgo-bajo como fondo de botón/badge
+    FG: #ffffff  BG: #16a34a
+    Ratio: 3.3:1 (required: 3.0:1)
+    AA normal: N | AA large: Y | AAA normal: N | AAA large: N
+
+  [FAIL] token riesgo-medio como marcador/punto sobre blanco
+    FG: #f59e0b  BG: #ffffff
+    Ratio: 2.15:1 (required: 3.0:1)
+    AA normal: N | AA large: N | AAA normal: N | AAA large: N
+    Suggested FG: #ce8509 (ratio: 3.01:1)
+    Suggested BG: #5e5e5e (ratio: 3.02:1)
+
+  [PASS] token riesgo-bajo como marcador/punto sobre blanco
+    FG: #16a34a  BG: #ffffff
+    Ratio: 3.3:1 (required: 3.0:1)
+    AA normal: N | AA large: Y | AAA normal: N | AAA large: N
+
+FAILING PAIRS SUMMARY
+----------------------------------------
+  /cuadrilla "Órdenes asignadas" 12px/700: #62748e on #f4f6f9 = 4.4:1 (need 4.5:1)
+  /cuadrilla "En terreno" 11px/400: #90a1b9 on #f4f6f9 = 2.43:1 (need 4.5:1)
+  /cuadrilla badge "BAJO" 10px/700: #ffffff on #16a34a = 3.3:1 (need 4.5:1)
+  /cuadrilla "JPEG, PNG o WebP · Máximo 10 MB" 11px/400: #90a1b9 on #f8fafc = 2.51:1 (need 4.5:1)
+  /ticket "Reportado el …" 11px/400: #90a1b9 on #ffffff = 2.63:1 (need 4.5:1)
+  /ticket placeholder "Ej. 4092": #868a94 on #ffffff = 3.46:1 (need 4.5:1)
+  /ticket borde input "Ej. 4092": #cad5e2 on #ffffff = 1.49:1 (need 3.0:1)
+  / borde input "Ej: 4092": #e2e8f0 on #ffffff = 1.23:1 (need 3.0:1)
+  /dashboard "Cálculo de riesgo basado en…" 11px/400: #aa602d on #fef6e7 = 4.42:1 (need 4.5:1)
+  token riesgo-medio como marcador/punto sobre blanco: #f59e0b on #ffffff = 2.15:1 (need 3.0:1)
+
+============================================================
+FIX 10 failing pair(s) at WCAG AA

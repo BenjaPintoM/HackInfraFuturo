@@ -10,6 +10,7 @@ Abre el **SQL Editor** de tu proyecto en Supabase y ejecuta, en este orden, el c
 2. `supabase/migrations/002_rls_comuna_empresa.sql` — políticas RLS por rol, `comuna_id` y `empresa_id` (`tickets_select_scoped`, `profiles_select_own`, bloqueo de `reportes_pendientes`).
 3. `supabase/migrations/003_rls_jefe_ordenes_aprobadas.sql` — amplía `tickets_select_scoped` para que `jefe_cuadrilla` vea tickets `aprobado` sin empresa asignada dentro de su comuna (necesario para aceptar órdenes desde `/cuadrilla`), manteniendo a `operario_poda` acotado a su `empresa_id`.
 4. `supabase/migrations/004_tickets_closed_at.sql` — agrega `closed_at timestamptz` e índice en `public.tickets` para registrar la fecha real de cierre y calcular el KPI de tiempo promedio de resolución (#52).
+5. `supabase/migrations/005_tickets_verificacion.sql` — agrega `verificacion jsonb` en `public.tickets` con el último resultado de la verificación de la foto del después (`{despejado, confianza, descripcion}`), para que cuadrilla, dashboard y seguimiento muestren si se aprobó o hay que subir otra foto (#54).
 
 Todas las migraciones son idempotentes.
 

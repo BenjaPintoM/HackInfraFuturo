@@ -1,0 +1,466 @@
+{
+ "pairs": [
+  {
+   "label": "/ \"GuardaRed\" 16px/700",
+   "foreground": "#ffffff",
+   "background": "#0b1320",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ \"Avisa de una rama sobre los cables \" 42px/700",
+   "foreground": "#ffffff",
+   "background": "#0b1320",
+   "text_size": "large"
+  },
+  {
+   "label": "/ \"Envía un video por WhatsApp. La mun\" 16px/400",
+   "foreground": "#cad5e2",
+   "background": "#0b1320",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ \"Reporta un riesgo en tu calle\" 16px/700",
+   "foreground": "#0f172c",
+   "background": "#eaf6ee",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ \"Reportar por WhatsApp\" 14px/600",
+   "foreground": "#ffffff",
+   "background": "#15803d",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ \"Graba un video corto de la rama y c\" 14px/400",
+   "foreground": "#314158",
+   "background": "#eaf6ee",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ \"¿Estás en el computador?\" 12px/600",
+   "foreground": "#1d293d",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ \"Escanea con tu teléfono para abrir \" 12px/400",
+   "foreground": "#45556c",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ \"¿Tienes un ticket?\" 18px/700",
+   "foreground": "#0f172c",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ \"Número de ticket\" 16px/400",
+   "foreground": "#10172a",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ \"Ver seguimiento\" 14px/600",
+   "foreground": "#ffffff",
+   "background": "#0057ff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ placeholder \"Ej: 4092\"",
+   "foreground": "#62748e",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ borde de input \"Ej: 4092\"",
+   "foreground": "#8892a2",
+   "background": "#ffffff",
+   "text_size": "ui"
+  },
+  {
+   "label": "/ placeholder \"Correo institucional\"",
+   "foreground": "#62748e",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ borde de input \"Correo institucional\"",
+   "foreground": "#8892a2",
+   "background": "#ffffff",
+   "text_size": "ui"
+  },
+  {
+   "label": "/dashboard \"GuardaRed\" 16px/700",
+   "foreground": "#ffffff",
+   "background": "#0b1320",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"· Municipio\" 14px/500",
+   "foreground": "#cad5e2",
+   "background": "#0b1320",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Vista comunal\" 14px/600",
+   "foreground": "#ffffff",
+   "background": "#0057ff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Cerrar sesión\" 14px/600",
+   "foreground": "#e2e8f0",
+   "background": "#0b1320",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Panel municipal\" 24px/700",
+   "foreground": "#0f172c",
+   "background": "#f4f6f9",
+   "text_size": "large"
+  },
+  {
+   "label": "/dashboard \"Reportes de ramas en riesgo en tu c\" 14px/400",
+   "foreground": "#45556c",
+   "background": "#f4f6f9",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"En vivo\" 12px/600",
+   "foreground": "#006045",
+   "background": "#ecfdf5",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"El ticket #5 es crítico y espera tu\" 14px/700",
+   "foreground": "#82181a",
+   "background": "#fef2f2",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Riesgo calculado con el video del v\" 12px/400",
+   "foreground": "#9f0812",
+   "background": "#fef2f2",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"3\" 20px/700",
+   "foreground": "#0f172c",
+   "background": "#ffffff",
+   "text_size": "large"
+  },
+  {
+   "label": "/dashboard \"Por aprobar\" 12px/400",
+   "foreground": "#45556c",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Tickets por urgencia\" 14px/700",
+   "foreground": "#0f172c",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Riesgo crítico\" 12px/700",
+   "foreground": "#ffffff",
+   "background": "#dc2626",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"#\" 14px/600",
+   "foreground": "#0f172c",
+   "background": "#eff7ff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Espera tu aprobación\" 12px/600",
+   "foreground": "#0057ff",
+   "background": "#eff7ff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Riesgo medio\" 12px/700",
+   "foreground": "#020618",
+   "background": "#d97706",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Espera tu aprobación\" 12px/600",
+   "foreground": "#0057ff",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Riesgo bajo\" 12px/700",
+   "foreground": "#ffffff",
+   "background": "#15803d",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Riesgo crítico\" 12px/700",
+   "foreground": "#f8d4d4",
+   "background": "#dc2626",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"#\" 14px/600",
+   "foreground": "#3f4556",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Resuelto\" 12px/400",
+   "foreground": "#6a7789",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Ver todos\" 12px/600",
+   "foreground": "#1d293d",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Av. Los Aromos 1234, Temuco\" 14px/400",
+   "foreground": "#314158",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Análisis del video\" 12px/600",
+   "foreground": "#45556c",
+   "background": "#f8fafc",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Contacto directo (86%)\" 14px/600",
+   "foreground": "#0f172c",
+   "background": "#f8fafc",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Completado:\" 16px/400",
+   "foreground": "#10172a",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Completado:\" 16px/400",
+   "foreground": "#10172a",
+   "background": "#f5faff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"Riesgo evaluado\" 14px/600",
+   "foreground": "#0f172c",
+   "background": "#f5faff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard \"06-dic, 04:18 a. m.\" 12px/400",
+   "foreground": "#45556c",
+   "background": "#f5faff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard placeholder \"Ej: 4092\"",
+   "foreground": "#62748e",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard borde de input \"Ej: 4092\"",
+   "foreground": "#8892a2",
+   "background": "#ffffff",
+   "text_size": "ui"
+  },
+  {
+   "label": "/dashboard placeholder \"Correo institucional\"",
+   "foreground": "#62748e",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/dashboard borde de input \"Correo institucional\"",
+   "foreground": "#8892a2",
+   "background": "#ffffff",
+   "text_size": "ui"
+  },
+  {
+   "label": "/ticket/6 \"GuardaRed\" 16px/700",
+   "foreground": "#0f172c",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ticket/6 \"Órdenes\" 14px/500",
+   "foreground": "#45556c",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ticket/6 \"Cerrar sesión\" 14px/600",
+   "foreground": "#1d293d",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ticket/6 \"Ticket #\" 24px/700",
+   "foreground": "#0f172c",
+   "background": "#ffffff",
+   "text_size": "large"
+  },
+  {
+   "label": "/ticket/6 \"Riesgo bajo\" 12px/700",
+   "foreground": "#ffffff",
+   "background": "#15803d",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ticket/6 \"Cuadrilla en camino\" 14px/600",
+   "foreground": "#1d293d",
+   "background": "#eff7ff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ticket/6 \"Pedro de Valdivia 850, Temuco\" 14px/400",
+   "foreground": "#314158",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ticket/6 \"Privacidad protegida: esta página n\" 12px/400",
+   "foreground": "#45556c",
+   "background": "#f8fafc",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ticket/6 placeholder \"Ej. 4092\"",
+   "foreground": "#62748e",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/ticket/6 borde de input \"Ej. 4092\"",
+   "foreground": "#8892a2",
+   "background": "#ffffff",
+   "text_size": "ui"
+  },
+  {
+   "label": "/cuadrilla \"GuardaRed\" 16px/700",
+   "foreground": "#ffffff",
+   "background": "#0b1320",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"·\" 14px/500",
+   "foreground": "#cad5e2",
+   "background": "#0b1320",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Cerrar sesión\" 14px/600",
+   "foreground": "#f1f5f9",
+   "background": "#0b1320",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Órdenes asignadas (\" 14px/700",
+   "foreground": "#0f172c",
+   "background": "#f4f6f9",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Orden #\" 12px/700",
+   "foreground": "#ffffff",
+   "background": "#0057ff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Foto en verificación\" 11px/400",
+   "foreground": "#eff7ff",
+   "background": "#0057ff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Orden #\" 12px/700",
+   "foreground": "#0f172c",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Foto en verificación\" 11px/400",
+   "foreground": "#45556c",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Orden #\" 12px/700",
+   "foreground": "#314158",
+   "background": "#f8fafc",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Resuelto\" 11px/400",
+   "foreground": "#45556c",
+   "background": "#f8fafc",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Orden de trabajo #\" 12px/600",
+   "foreground": "#0057ff",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"Riesgo bajo\" 12px/700",
+   "foreground": "#ffffff",
+   "background": "#15803d",
+   "text_size": "normal"
+  },
+  {
+   "label": "/cuadrilla \"En verificación\" 12px/600",
+   "foreground": "#7c3306",
+   "background": "#fef3c6",
+   "text_size": "normal"
+  },
+  {
+   "label": "/no-existe \"GuardaRed\" 16px/700",
+   "foreground": "#0f172c",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/no-existe \"Órdenes\" 14px/500",
+   "foreground": "#45556c",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/no-existe \"Cerrar sesión\" 14px/600",
+   "foreground": "#1d293d",
+   "background": "#ffffff",
+   "text_size": "normal"
+  },
+  {
+   "label": "/no-existe \"No encontramos esta página\" 20px/700",
+   "foreground": "#0f172c",
+   "background": "#f8fafc",
+   "text_size": "large"
+  },
+  {
+   "label": "/no-existe \"Puede que el enlace esté incompleto\" 14px/400",
+   "foreground": "#45556c",
+   "background": "#f8fafc",
+   "text_size": "normal"
+  },
+  {
+   "label": "/no-existe \"Ir al inicio\" 14px/600",
+   "foreground": "#ffffff",
+   "background": "#0057ff",
+   "text_size": "normal"
+  }
+ ]
+}

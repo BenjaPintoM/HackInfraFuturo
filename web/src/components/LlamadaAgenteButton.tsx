@@ -335,7 +335,7 @@ export default function LlamadaAgenteButton({
       )}
 
       {ultimoTexto && (
-        <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-700">
+        <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
           <span className="font-semibold text-slate-900">Agente:</span>{" "}
           {ultimoTexto}
         </p>
@@ -344,7 +344,7 @@ export default function LlamadaAgenteButton({
       {error && (
         <p
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-medium text-riesgo-critico"
+          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-riesgo-critico"
         >
           {error}
         </p>

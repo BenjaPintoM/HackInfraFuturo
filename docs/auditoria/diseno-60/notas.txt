@@ -1,0 +1,258 @@
+========================================================================
+DESIGN AUDIT REPORT
+========================================================================
+Generated: 2026-12-06T05:36:35.179144
+
+GRADES
+----------------------------------------
+  Design Grade:        D (63.7/100)
+  AI Slop Grade:       B (8.5/10)
+  Accessibility Grade: C (6.0/10)
+
+CATEGORY BREAKDOWN
+------------------------------------------------------------------------
+  Category                                    Score  Weight  Contrib
+  ------------------------------------------ ------ ------- --------
+  Visual Hierarchy & Composition               5.5     10%    5.50
+  Typography System                            6.5      8%    5.20
+  Color & Contrast                             6.0      8%    4.80
+  Spacing & Layout Grid                        7.0      8%    5.60
+  Interaction States                           5.5     10%    5.50
+  Navigation & Information Architecture        5.0      8%    4.00
+  Responsive Design                            7.0      8%    5.60
+  Accessibility (WCAG)                         6.0     12%    7.20
+  Motion & Animation                           7.5      5%    3.75
+  Content & Microcopy                          6.0      5%    3.00
+  AI Slop Indicators                           8.5      8%    6.80
+  Performance as Design                        7.5      5%    3.75
+  Overall Coherence Bonus                      6.0      5%    3.00
+                                                      Total   63.70
+
+FINDINGS SUMMARY
+----------------------------------------
+  Total findings: 30
+    Critical — Breaks core UX: 1
+    High — Degrades experience: 5
+    Medium — Inconsistency: 10
+    Low — Polish: 12
+    Cosmetic — Nice-to-have: 2
+
+TOP ISSUES
+----------------------------------------
+  1. [CRITICAL] /dashboard: la acción principal del rol (Aprobar despacho) no está en la primera pantalla. Al cargar se selecciona el ticket más reciente (#6, bajo y ya despachado), y el crítico #5 que espera aprobación queda tapado por el marcador del #1 (mismas coordenadas, medido)
+     Fix: Lista de tickets por urgencia junto al mapa, con los 'analizado' críticos arriba y el botón Aprobar en la fila; al cargar, seleccionar el primer ticket que espera aprobación
+     Category: Visual Hierarchy & Composition
+
+  2. [HIGH] 10 de 57 pares fallan WCAG AA (medido, contraste.txt). El texto slate-400 (#90a1b9) sobre blanco o gris da 2,4-2,6:1 en 'Reportado el…', 'En terreno' y 'JPEG, PNG o WebP…'; hay 18 usos de text-slate-400
+     Fix: Reemplazar text-slate-400 en texto por text-slate-500 (#62748e) o más oscuro; sobre #f4f6f9 usar slate-600
+     Category: Color & Contrast
+
+  3. [HIGH] /cuadrilla y /dashboard: no hay estado de resultado de la verificación de la foto del después. Queda en 'Foto enviada, en verificación' sin cierre ni rechazo visibles (tickets #3 y #6)
+     Fix: Badge de estado con tres valores (en verificación, verificada → cerrado, rechazada → sube otra foto) actualizado por Realtime en cuadrilla, dashboard y seguimiento
+     Category: Interaction States
+
+ALL RECOMMENDATIONS (by priority)
+------------------------------------------------------------------------
+
+  [CRITICAL]
+    - /dashboard: la acción principal del rol (Aprobar despacho) no está en la primera pantalla. Al cargar se selecciona el ticket más reciente (#6, bajo y ya despachado), y el crítico #5 que espera aprobación queda tapado por el marcador del #1 (mismas coordenadas, medido)
+      Fix: Lista de tickets por urgencia junto al mapa, con los 'analizado' críticos arriba y el botón Aprobar en la fila; al cargar, seleccionar el primer ticket que espera aprobación
+
+  [HIGH]
+    - 10 de 57 pares fallan WCAG AA (medido, contraste.txt). El texto slate-400 (#90a1b9) sobre blanco o gris da 2,4-2,6:1 en 'Reportado el…', 'En terreno' y 'JPEG, PNG o WebP…'; hay 18 usos de text-slate-400
+      Fix: Reemplazar text-slate-400 en texto por text-slate-500 (#62748e) o más oscuro; sobre #f4f6f9 usar slate-600
+    - /cuadrilla y /dashboard: no hay estado de resultado de la verificación de la foto del después. Queda en 'Foto enviada, en verificación' sin cierre ni rechazo visibles (tickets #3 y #6)
+      Fix: Badge de estado con tres valores (en verificación, verificada → cerrado, rechazada → sube otra foto) actualizado por Realtime en cuadrilla, dashboard y seguimiento
+    - Mapa comunal: los marcadores son botones accesibles con título, pero los tickets #1/#5 y #2/#6 están superpuestos, así que con mouse uno no se puede alcanzar. Sin lista alternativa, el mapa no tiene equivalente textual
+      Fix: Lista de tickets como alternativa al mapa (resuelve también la jerarquía); desplazar los marcadores apilados o agruparlos
+    - Badge 'BAJO' en blanco sobre riesgo-bajo #16a34a: 3,3:1 con texto de 10 px (falla AA). El punto ámbar riesgo-medio #f59e0b sobre blanco da 2,15:1 como elemento de interfaz (falla 3:1)
+      Fix: Oscurecer riesgo-bajo a green-700 (#15803d), como ya usa el token whatsapp; agregar borde oscuro a los marcadores ámbar o usar amber-600 (#d97706) como relleno
+    - Áreas táctiles menores a 44 px en móvil (medido con getBoundingClientRect): 'Inicio' en /cuadrilla (16 px), 'Google Maps' y 'Abrir Waze' (40 px), 'Ingresar' en / (29 px)
+      Fix: min-h-11 (44 px) en enlaces y botones de cabecera y de navegación
+
+  [MEDIUM]
+    - /dashboard: cuatro KPI y el 'Tiempo promedio' tienen el mismo peso visual que el aviso de priorización. El aviso, que es lo accionable, es una franja ámbar sin enlace
+      Fix: Hacer clicable el aviso 'N puntos críticos' para que seleccione el ticket, y bajar el peso de los KPI
+    - /cuadrilla: el botón 'Subir foto del después' está deshabilitado y en verde pálido hasta elegir archivo, mientras la zona de carga punteada no parece un botón. La acción principal se lee como inactiva
+      Fix: Hacer de la zona de carga el CTA principal (botón sólido 'Tomar foto del después') y mostrar 'Subir' solo después de elegir la foto
+    - Cuatro cabeceras distintas: hero oscuro en /, Navbar clara en /ticket, barra lateral en /dashboard y cabecera oscura en /cuadrilla. El nombre del producto y 'Cerrar sesión' cambian de lugar en cada vista
+      Fix: Una sola barra superior (Navbar con variante oscura) para /, /ticket y /cuadrilla; el dashboard puede mantener su barra lateral, pero con el mismo logotipo y el mismo 'Cerrar sesión'
+    - Escala tipográfica con 42 usos de tamaños arbitrarios (30 text-[11px], 12 text-[10px]) además de text-xs (86). Hay mucho texto de 10-11 px en etiquetas, badges y metadatos
+      Fix: Definir en @theme text-2xs (11px) como único tamaño menor que xs y reemplazar text-[10px]/text-[11px]; en móvil, no bajar de 12 px
+    - Bordes de input en slate-200/300 sobre blanco: 1,23:1 y 1,49:1 (falla 1.4.11, 3:1). El placeholder de /ticket da 3,46:1
+      Fix: border-slate-400 en inputs; placeholder:text-slate-500
+    - Fuera del sistema: 335 clases de la paleta por defecto de Tailwind (225 slate, 46 amber, 40 emerald) contra 104 de los tokens del proyecto, y 11 hex sueltos (bg-[#…]). El rojo, el verde y el ámbar de los avisos no son los de riesgo-* de @theme
+      Fix: Agregar a @theme los neutros (ink, muted, subtle, border) y los colores de estado (success, warning, danger) y migrar las clases; borrar los hex de ui.tsx, layout.tsx y page.tsx
+    - Los componentes del sistema (Button, Card, RiskBadge, StatusBadge en ui.tsx) no se usan en ninguna vista: 24 <button> sueltos, cada uno con sus propios estados hover, disabled y focus
+      Fix: Usar <Button> y <Card> en las vistas para que hover, disabled y focus sean iguales en todas
+    - 'Cambiar perfil' (/dashboard) e 'Inicio' (/cuadrilla) llevan a / y / redirige de vuelta. Son enlaces sin destino
+      Fix: Quitarlos o cambiarlos por 'Ver sitio público' hacia una ruta que no redirija
+    - Página 404 por defecto de Next: negra, en inglés y sin enlace de vuelta
+      Fix: app/not-found.tsx con el mismo diseño que 'No encontramos el ticket' y un botón a Inicio
+    - Jerga técnica en la interfaz: 'Conectado a Supabase Realtime', 'ENTORNO OPERATIVO', 'Open-Meteo', 'FALLBACK DEMO ACTIVO', 'Analizado por IA'. El público es municipal
+      Fix: 'En vivo', 'Pronóstico del tiempo a 72 h', 'Revisado automáticamente'; quitar el bloque de entorno de la barra lateral
+
+  [LOW]
+    - Inputs con focus:outline-none (4) y solo un cambio de color de borde de 1 px como foco. Es visible pero débil a 1366 px
+      Fix: focus-visible:ring-2 ring-brand/40 en inputs y botones
+    - Sin scroll horizontal a 375 px en /, /ticket, /dashboard y /cuadrilla (scrollWidth == innerWidth, medido). En móvil, el mapa del dashboard captura el arrastre y el detalle queda debajo
+      Fix: En móvil, mapa más bajo (h-64) con dragging desactivado hasta tocarlo, o lista primero y mapa después
+    - Etiquetas en MAYÚSCULAS con tracking ('03 / MUNICIPALIDAD', 'ESPACIO DE TRABAJO', 'ENTORNO OPERATIVO', 'DETALLE DEL PUNTO SELECCIONADO') en casi cada tarjeta. Compiten entre sí y no agregan información
+      Fix: Dejar un eyebrow por vista como máximo y quitar el resto
+    - /dashboard: la tarjeta del mapa se estira a la altura de la columna derecha y deja unos 200 px vacíos bajo la leyenda (capturas/13 de #54)
+      Fix: Dar al mapa una altura propia (min-h) y alinear las columnas arriba, o mover la línea de tiempo debajo del mapa
+    - /cuadrilla en móvil: la tercera pestaña de orden queda cortada sin indicación de que se puede deslizar
+      Fix: Degradado en el borde derecho o pestañas que pasan a dos filas
+    - Validación del correo con el globo nativo del navegador (idioma del navegador, no asociado al campo con aria-describedby) en vez del error en línea que usa el campo de ticket
+      Fix: noValidate en el formulario y el mismo error en línea con aria-invalid y aria-describedby que el campo de ticket
+    - Los estados del ticket cambian de nombre entre vistas: 'Resuelto' (seguimiento, cuadrilla) para cerrado; 'Cuadrilla en camino' cuando la foto del después ya está subida; 'Riesgo Crítico' (ui.tsx, mayúscula) vs 'Riesgo crítico' vs 'CRÍTICO'
+      Fix: Un solo diccionario (ETIQUETA_ESTADO en el contrato) para todas las vistas y un estado intermedio 'En verificación'
+    - 'Verificando sesión municipal...' ocupa la pantalla completa en texto de 12 px sin indicador de progreso mientras carga /dashboard
+      Fix: Esqueleto del dashboard (barra lateral y tarjetas grises) en lugar del texto
+    - Radios mezclados: rounded-xl (66), rounded-lg (23), rounded-2xl (17), rounded-md (5) sin regla visible. Las tarjetas usan a veces 2xl y a veces xl
+      Fix: Tarjetas con rounded-2xl, controles con rounded-xl y chips con rounded-full, documentado en @theme
+    - No verificado a 360 px exactos ni en un teléfono real (criterio de #60). La auditoría usó 375 px emulados
+      Fix: Repetir a 360 px y en un teléfono antes del congelamiento
+    - Las pestañas de orden en /cuadrilla son <button aria-pressed> sin rol de pestaña ni aria-controls. Funcionan con teclado, pero el lector de pantalla no las anuncia como pestañas
+      Fix: role=tablist/tab/tabpanel con aria-selected, o dejarlas como botones con aria-pressed (ya es aceptable)
+    - El flyTo del mapa (0,7 s) se dispara al cargar y en cada selección, sin respetar prefers-reduced-motion
+      Fix: Usar setView sin animación cuando matchMedia('(prefers-reduced-motion: reduce)') coincide
+
+  [COSMETIC]
+    - Sin patrones de plantilla genérica después de descartar falsos positivos del detector (atributo placeholder, 'ion-' dentro de 'transition-' y el SVG del QR). El hero oscuro con eyebrow verde y titular de dos líneas ('Prevención inteligente … mediante IA') es la única nota genérica
+      Fix: Titular más concreto: 'Avisa de una rama sobre los cables antes de que corte la luz'
+    - Todas las pestañas del navegador se titulan igual ('GuardaRed · Prevención inteligente de cortes eléctricos')
+      Fix: metadata.title por ruta: 'Ticket #5 · GuardaRed', 'Panel municipal · GuardaRed'
+
+========================================================================
+
+DETAILED CATEGORY FINDINGS
+========================================================================
+
+Visual Hierarchy & Composition (Score: 5.5/10)
+--------------------------------------------------
+  [CRITICAL] /dashboard: la acción principal del rol (Aprobar despacho) no está en la primera pantalla. Al cargar se selecciona el ticket más reciente (#6, bajo y ya despachado), y el crítico #5 que espera aprobación queda tapado por el marcador del #1 (mismas coordenadas, medido)
+    Suggested fix: Lista de tickets por urgencia junto al mapa, con los 'analizado' críticos arriba y el botón Aprobar en la fila; al cargar, seleccionar el primer ticket que espera aprobación
+    Impact score: 10/10
+  [MEDIUM] /dashboard: cuatro KPI y el 'Tiempo promedio' tienen el mismo peso visual que el aviso de priorización. El aviso, que es lo accionable, es una franja ámbar sin enlace
+    Suggested fix: Hacer clicable el aviso 'N puntos críticos' para que seleccione el ticket, y bajar el peso de los KPI
+    Impact score: 6/10
+  [MEDIUM] /cuadrilla: el botón 'Subir foto del después' está deshabilitado y en verde pálido hasta elegir archivo, mientras la zona de carga punteada no parece un botón. La acción principal se lee como inactiva
+    Suggested fix: Hacer de la zona de carga el CTA principal (botón sólido 'Tomar foto del después') y mostrar 'Subir' solo después de elegir la foto
+    Impact score: 6/10
+
+Typography System (Score: 6.5/10)
+--------------------------------------------------
+  [MEDIUM] Escala tipográfica con 42 usos de tamaños arbitrarios (30 text-[11px], 12 text-[10px]) además de text-xs (86). Hay mucho texto de 10-11 px en etiquetas, badges y metadatos
+    Suggested fix: Definir en @theme text-2xs (11px) como único tamaño menor que xs y reemplazar text-[10px]/text-[11px]; en móvil, no bajar de 12 px
+    Impact score: 5/10
+  [LOW] Etiquetas en MAYÚSCULAS con tracking ('03 / MUNICIPALIDAD', 'ESPACIO DE TRABAJO', 'ENTORNO OPERATIVO', 'DETALLE DEL PUNTO SELECCIONADO') en casi cada tarjeta. Compiten entre sí y no agregan información
+    Suggested fix: Dejar un eyebrow por vista como máximo y quitar el resto
+    Impact score: 3/10
+
+Color & Contrast (Score: 6.0/10)
+--------------------------------------------------
+  [HIGH] 10 de 57 pares fallan WCAG AA (medido, contraste.txt). El texto slate-400 (#90a1b9) sobre blanco o gris da 2,4-2,6:1 en 'Reportado el…', 'En terreno' y 'JPEG, PNG o WebP…'; hay 18 usos de text-slate-400
+    Suggested fix: Reemplazar text-slate-400 en texto por text-slate-500 (#62748e) o más oscuro; sobre #f4f6f9 usar slate-600
+    Impact score: 8/10
+  [HIGH] Badge 'BAJO' en blanco sobre riesgo-bajo #16a34a: 3,3:1 con texto de 10 px (falla AA). El punto ámbar riesgo-medio #f59e0b sobre blanco da 2,15:1 como elemento de interfaz (falla 3:1)
+    Suggested fix: Oscurecer riesgo-bajo a green-700 (#15803d), como ya usa el token whatsapp; agregar borde oscuro a los marcadores ámbar o usar amber-600 (#d97706) como relleno
+    Impact score: 7/10
+  [MEDIUM] Bordes de input en slate-200/300 sobre blanco: 1,23:1 y 1,49:1 (falla 1.4.11, 3:1). El placeholder de /ticket da 3,46:1
+    Suggested fix: border-slate-400 en inputs; placeholder:text-slate-500
+    Impact score: 5/10
+  [MEDIUM] Fuera del sistema: 335 clases de la paleta por defecto de Tailwind (225 slate, 46 amber, 40 emerald) contra 104 de los tokens del proyecto, y 11 hex sueltos (bg-[#…]). El rojo, el verde y el ámbar de los avisos no son los de riesgo-* de @theme
+    Suggested fix: Agregar a @theme los neutros (ink, muted, subtle, border) y los colores de estado (success, warning, danger) y migrar las clases; borrar los hex de ui.tsx, layout.tsx y page.tsx
+    Impact score: 5/10
+
+Spacing & Layout Grid (Score: 7.0/10)
+--------------------------------------------------
+  [LOW] /dashboard: la tarjeta del mapa se estira a la altura de la columna derecha y deja unos 200 px vacíos bajo la leyenda (capturas/13 de #54)
+    Suggested fix: Dar al mapa una altura propia (min-h) y alinear las columnas arriba, o mover la línea de tiempo debajo del mapa
+    Impact score: 3/10
+  [LOW] Radios mezclados: rounded-xl (66), rounded-lg (23), rounded-2xl (17), rounded-md (5) sin regla visible. Las tarjetas usan a veces 2xl y a veces xl
+    Suggested fix: Tarjetas con rounded-2xl, controles con rounded-xl y chips con rounded-full, documentado en @theme
+    Impact score: 2/10
+
+Interaction States (Score: 5.5/10)
+--------------------------------------------------
+  [HIGH] /cuadrilla y /dashboard: no hay estado de resultado de la verificación de la foto del después. Queda en 'Foto enviada, en verificación' sin cierre ni rechazo visibles (tickets #3 y #6)
+    Suggested fix: Badge de estado con tres valores (en verificación, verificada → cerrado, rechazada → sube otra foto) actualizado por Realtime en cuadrilla, dashboard y seguimiento
+    Impact score: 8/10
+  [MEDIUM] Los componentes del sistema (Button, Card, RiskBadge, StatusBadge en ui.tsx) no se usan en ninguna vista: 24 <button> sueltos, cada uno con sus propios estados hover, disabled y focus
+    Suggested fix: Usar <Button> y <Card> en las vistas para que hover, disabled y focus sean iguales en todas
+    Impact score: 5/10
+  [LOW] Inputs con focus:outline-none (4) y solo un cambio de color de borde de 1 px como foco. Es visible pero débil a 1366 px
+    Suggested fix: focus-visible:ring-2 ring-brand/40 en inputs y botones
+    Impact score: 4/10
+
+Navigation & Information Architecture (Score: 5.0/10)
+--------------------------------------------------
+  [MEDIUM] Cuatro cabeceras distintas: hero oscuro en /, Navbar clara en /ticket, barra lateral en /dashboard y cabecera oscura en /cuadrilla. El nombre del producto y 'Cerrar sesión' cambian de lugar en cada vista
+    Suggested fix: Una sola barra superior (Navbar con variante oscura) para /, /ticket y /cuadrilla; el dashboard puede mantener su barra lateral, pero con el mismo logotipo y el mismo 'Cerrar sesión'
+    Impact score: 6/10
+  [MEDIUM] 'Cambiar perfil' (/dashboard) e 'Inicio' (/cuadrilla) llevan a / y / redirige de vuelta. Son enlaces sin destino
+    Suggested fix: Quitarlos o cambiarlos por 'Ver sitio público' hacia una ruta que no redirija
+    Impact score: 5/10
+  [MEDIUM] Página 404 por defecto de Next: negra, en inglés y sin enlace de vuelta
+    Suggested fix: app/not-found.tsx con el mismo diseño que 'No encontramos el ticket' y un botón a Inicio
+    Impact score: 4/10
+
+Responsive Design (Score: 7.0/10)
+--------------------------------------------------
+  [LOW] Sin scroll horizontal a 375 px en /, /ticket, /dashboard y /cuadrilla (scrollWidth == innerWidth, medido). En móvil, el mapa del dashboard captura el arrastre y el detalle queda debajo
+    Suggested fix: En móvil, mapa más bajo (h-64) con dragging desactivado hasta tocarlo, o lista primero y mapa después
+    Impact score: 4/10
+  [LOW] /cuadrilla en móvil: la tercera pestaña de orden queda cortada sin indicación de que se puede deslizar
+    Suggested fix: Degradado en el borde derecho o pestañas que pasan a dos filas
+    Impact score: 3/10
+  [LOW] No verificado a 360 px exactos ni en un teléfono real (criterio de #60). La auditoría usó 375 px emulados
+    Suggested fix: Repetir a 360 px y en un teléfono antes del congelamiento
+    Impact score: 2/10
+
+Accessibility (WCAG) (Score: 6.0/10)
+--------------------------------------------------
+  [HIGH] Áreas táctiles menores a 44 px en móvil (medido con getBoundingClientRect): 'Inicio' en /cuadrilla (16 px), 'Google Maps' y 'Abrir Waze' (40 px), 'Ingresar' en / (29 px)
+    Suggested fix: min-h-11 (44 px) en enlaces y botones de cabecera y de navegación
+    Impact score: 7/10
+  [HIGH] Mapa comunal: los marcadores son botones accesibles con título, pero los tickets #1/#5 y #2/#6 están superpuestos, así que con mouse uno no se puede alcanzar. Sin lista alternativa, el mapa no tiene equivalente textual
+    Suggested fix: Lista de tickets como alternativa al mapa (resuelve también la jerarquía); desplazar los marcadores apilados o agruparlos
+    Impact score: 8/10
+  [LOW] Las pestañas de orden en /cuadrilla son <button aria-pressed> sin rol de pestaña ni aria-controls. Funcionan con teclado, pero el lector de pantalla no las anuncia como pestañas
+    Suggested fix: role=tablist/tab/tabpanel con aria-selected, o dejarlas como botones con aria-pressed (ya es aceptable)
+    Impact score: 2/10
+  [LOW] Validación del correo con el globo nativo del navegador (idioma del navegador, no asociado al campo con aria-describedby) en vez del error en línea que usa el campo de ticket
+    Suggested fix: noValidate en el formulario y el mismo error en línea con aria-invalid y aria-describedby que el campo de ticket
+    Impact score: 3/10
+
+Motion & Animation (Score: 7.5/10)
+--------------------------------------------------
+  [LOW] El flyTo del mapa (0,7 s) se dispara al cargar y en cada selección, sin respetar prefers-reduced-motion
+    Suggested fix: Usar setView sin animación cuando matchMedia('(prefers-reduced-motion: reduce)') coincide
+    Impact score: 2/10
+
+Content & Microcopy (Score: 6.0/10)
+--------------------------------------------------
+  [MEDIUM] Jerga técnica en la interfaz: 'Conectado a Supabase Realtime', 'ENTORNO OPERATIVO', 'Open-Meteo', 'FALLBACK DEMO ACTIVO', 'Analizado por IA'. El público es municipal
+    Suggested fix: 'En vivo', 'Pronóstico del tiempo a 72 h', 'Revisado automáticamente'; quitar el bloque de entorno de la barra lateral
+    Impact score: 4/10
+  [LOW] Los estados del ticket cambian de nombre entre vistas: 'Resuelto' (seguimiento, cuadrilla) para cerrado; 'Cuadrilla en camino' cuando la foto del después ya está subida; 'Riesgo Crítico' (ui.tsx, mayúscula) vs 'Riesgo crítico' vs 'CRÍTICO'
+    Suggested fix: Un solo diccionario (ETIQUETA_ESTADO en el contrato) para todas las vistas y un estado intermedio 'En verificación'
+    Impact score: 3/10
+  [COSMETIC] Todas las pestañas del navegador se titulan igual ('GuardaRed · Prevención inteligente de cortes eléctricos')
+    Suggested fix: metadata.title por ruta: 'Ticket #5 · GuardaRed', 'Panel municipal · GuardaRed'
+    Impact score: 1/10
+
+AI Slop Indicators (Score: 8.5/10)
+--------------------------------------------------
+  [COSMETIC] Sin patrones de plantilla genérica después de descartar falsos positivos del detector (atributo placeholder, 'ion-' dentro de 'transition-' y el SVG del QR). El hero oscuro con eyebrow verde y titular de dos líneas ('Prevención inteligente … mediante IA') es la única nota genérica
+    Suggested fix: Titular más concreto: 'Avisa de una rama sobre los cables antes de que corte la luz'
+    Impact score: 2/10
+
+Performance as Design (Score: 7.5/10)
+--------------------------------------------------
+  [LOW] 'Verificando sesión municipal...' ocupa la pantalla completa en texto de 12 px sin indicador de progreso mientras carga /dashboard
+    Suggested fix: Esqueleto del dashboard (barra lateral y tarjetas grises) en lugar del texto
+    Impact score: 3/10
+
+FIX 6 critical/high finding(s)

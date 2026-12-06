@@ -1,0 +1,55 @@
+============================================================
+AI SLOP DETECTION REPORT
+============================================================
+Generated: 2026-12-06T05:54:57.047000
+Threshold: 0.5
+
+AI Slop Grade: C
+
+Total patterns detected: 5
+  Above threshold: 5
+  Below threshold: 0
+
+By Category:
+  Copy Patterns: 4
+  Visual Patterns: 1
+
+FINDINGS (sorted by confidence)
+------------------------------------------------------------
+
+  [0.95] #########
+  Type: copy_placeholder
+  Placeholder text detected: 'placeholder'
+  Evidence: placeholder
+  Line: 1
+  Fix: Replace with real content or clearly mark as draft with a visible indicator.
+
+  [0.95] #########
+  Type: copy_placeholder
+  Placeholder text detected: 'placeholder'
+  Evidence: placeholder
+  Line: 1
+  Fix: Replace with real content or clearly mark as draft with a visible indicator.
+
+  [0.95] #########
+  Type: copy_placeholder
+  Placeholder text detected: 'placeholder'
+  Evidence: placeholder
+  Line: 1
+  Fix: Replace with real content or clearly mark as draft with a visible indicator.
+
+  [0.95] #########
+  Type: copy_placeholder
+  Placeholder text detected: 'placeholder'
+  Evidence: placeholder
+  Line: 1
+  Fix: Replace with real content or clearly mark as draft with a visible indicator.
+
+  [0.80] ########
+  Type: visual_icons
+  Inconsistent icon styles — multiple icon libraries (lucide, ionicons); mixed outlined and filled SVG styles
+  Evidence: Detected icon sources: lucide, ionicons, outlined_svg, filled_svg
+  Fix: Standardize on a single icon set with consistent weight and style. Prefer a single library (e.g., Lucide, Phosphor) used consistently.
+
+============================================================
+FIX 5 pattern(s) at or above confidence 0.5

@@ -179,7 +179,11 @@ def _ejecutar_verificacion(
         try:
             updated = repo.update_ticket(
                 ticket_id,
-                {"estado": "cerrado", "closed_at": datetime.now(timezone.utc).isoformat()},
+                {
+                    "estado": "cerrado",
+                    "closed_at": datetime.now(timezone.utc).isoformat(),
+                    "verificacion": resultado.model_dump(mode="json"),
+                },
                 expected_estado="despachado",
             )
         except ConcurrentStateError as exc:
@@ -233,6 +237,26 @@ def _ejecutar_verificacion(
                         exc,
                     )
         return resultado
+
+    # Rechazo: se guarda el resultado para que la UI pida otra foto (#54).
+    try:
+        repo.update_ticket(
+            ticket_id,
+            {"verificacion": resultado.model_dump(mode="json")},
+            expected_estado="despachado",
+        )
+    except ConcurrentStateError as exc:
+        logger.info(
+            "Ticket #%s cambió de estado antes de guardar la verificación (%s).",
+            ticket_id,
+            exc,
+        )
+    except Exception as exc:
+        logger.warning(
+            "No se pudo guardar la verificación rechazada del ticket #%s: %s",
+            ticket_id,
+            exc,
+        )
 
     phone = _telefono_cuadrilla()
     if not phone:

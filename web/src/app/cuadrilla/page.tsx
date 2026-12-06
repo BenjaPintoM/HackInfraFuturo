@@ -2,25 +2,26 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
 import {
   MapPin,
   Navigation,
   Camera,
   CheckCircle2,
   AlertCircle,
-  ArrowLeft,
-  Wrench,
+  AlertTriangle,
   Upload,
   ExternalLink,
   Clock,
-  LogOut,
+  Hourglass,
 } from "lucide-react";
+import { Navbar } from "@/components/Navbar";
+import { Button, PantallaCargando, RiskBadge, clasesBoton } from "@/components/ui";
+import { estadoVerificacion } from "@/lib/verificacion";
 import { getSupabaseClient } from "@/lib/supabase";
 import {
   ETIQUETA_ESTADO,
+  type EstadoTicket,
   type Ticket,
-  type NivelRiesgo,
 } from "@/contracts/typescript/contrato";
 import { fetchUserRole, getRouteForRole } from "@/lib/auth";
 
@@ -28,14 +29,24 @@ type TicketPublicoCuadrilla = Omit<Ticket, "reporter_phone">;
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-const COLUMNAS_CUADRILLA =
+const COLUMNAS_BASE =
   "id, estado, riesgo, jurisdiccion, empresa_id, direccion, lat, lng, foto_antes_url, foto_despues_url, analisis, oficio_url, created_at, updated_at";
+// `verificacion` llega con la migración 005; si aún no se aplicó, se reintenta sin ella.
+const COLUMNAS_CUADRILLA = `${COLUMNAS_BASE}, verificacion`;
 
-const BADGE_RIESGO: Record<NivelRiesgo, { texto: string; clase: string }> = {
-  critico: { texto: "CRÍTICO", clase: "bg-riesgo-critico text-white" },
-  medio: { texto: "MEDIO", clase: "bg-riesgo-medio text-slate-950" },
-  bajo: { texto: "BAJO", clase: "bg-riesgo-bajo text-white" },
+/** Pendientes primero (por aceptar, en terreno) y las cerradas al final. */
+const ORDEN_ESTADO_CUADRILLA: Partial<Record<EstadoTicket, number>> = {
+  despachado: 0,
+  aprobado: 1,
+  cerrado: 2,
 };
+function ordenarOrdenes<T extends { estado: EstadoTicket; updated_at: string }>(lista: T[]): T[] {
+  return [...lista].sort(
+    (a, b) =>
+      (ORDEN_ESTADO_CUADRILLA[a.estado] ?? 3) - (ORDEN_ESTADO_CUADRILLA[b.estado] ?? 3) ||
+      new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
+  );
+}
 
 function extraerMensajeError(body: unknown, status: number): string {
   if (body && typeof body === "object" && "detail" in body) {
@@ -57,14 +68,6 @@ function extraerMensajeError(body: unknown, status: number): string {
 
 export default function VistaCuadrillaPage() {
   const router = useRouter();
-  const handleCerrarSesion = async () => {
-    try {
-      const supabase = getSupabaseClient();
-      await supabase.auth.signOut();
-    } finally {
-      router.replace("/");
-    }
-  };
   const params = useParams<{ id?: string }>();
   const [autorizado, setAutorizado] = useState(false);
   const rawOrdenId = Array.isArray(params?.id) ? params.id[0] : params?.id;
@@ -170,11 +173,17 @@ export default function VistaCuadrillaPage() {
         )
         .subscribe();
 
-      const { data, error } = await supabase
-        .from("tickets")
-        .select(COLUMNAS_CUADRILLA)
-        .in("estado", ["aprobado", "despachado", "cerrado"])
-        .order("updated_at", { ascending: false });
+      // Si la migración 005 (columna verificacion) aún no está aplicada, se reintenta sin ella.
+      const consultar = (columnas: string) =>
+        supabase
+          .from("tickets")
+          .select(columnas)
+          .in("estado", ["aprobado", "despachado", "cerrado"])
+          .order("updated_at", { ascending: false });
+      let { data, error } = await consultar(COLUMNAS_CUADRILLA);
+      if (error && error.message.includes("verificacion")) {
+        ({ data, error } = await consultar(COLUMNAS_BASE));
+      }
 
       if (!montado) return;
 
@@ -282,7 +291,7 @@ export default function VistaCuadrillaPage() {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewUrl(null);
       formRef.current?.reset();
-      setMensajeExito("Foto recibida. Pendiente de verificación.");
+      setMensajeExito("Foto recibida. Te avisaremos aquí cuando se verifique.");
     } catch (err) {
       setErrorCierre(
         err instanceof Error ? err.message : "No se pudo subir la foto"
@@ -348,6 +357,13 @@ export default function VistaCuadrillaPage() {
     }
   };
 
+  const elegirOrden = (id: number) => {
+    setOrdenActivaId(id);
+    setOrdenSolicitadaNoDisponible(false);
+    setErrorCierre(null);
+    setMensajeExito(null);
+  };
+
   const googleMapsUrl = ordenActiva
     ? `https://www.google.com/maps/dir/?api=1&destination=${ordenActiva.lat},${ordenActiva.lng}`
     : "#";
@@ -355,55 +371,20 @@ export default function VistaCuadrillaPage() {
     ? `https://waze.com/ul?ll=${ordenActiva.lat},${ordenActiva.lng}&navigate=yes`
     : "#";
 
-  const badgeRiesgo = ordenActiva?.riesgo
-    ? BADGE_RIESGO[ordenActiva.riesgo]
-    : null;
+  const ordenesOrdenadas = useMemo(() => ordenarOrdenes(ordenes), [ordenes]);
 
+  const verificacionActiva = ordenActiva ? estadoVerificacion(ordenActiva) : null;
   const fotoYaEnviadaEnDespachado =
     ordenActiva?.estado === "despachado" &&
     Boolean(ordenActiva.foto_despues_url);
 
   if (!autorizado && !errorCarga) {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className="min-h-screen flex items-center justify-center bg-surface-muted text-xs text-slate-500"
-      >
-        Verificando sesión de cuadrilla...
-      </div>
-    );
+    return <PantallaCargando texto="Verificando sesión de cuadrilla…" />;
   }
 
   return (
     <div className="min-h-screen flex flex-col bg-surface-muted text-ink">
-      <header className="sticky top-0 z-30 bg-navy px-4 py-3.5 text-white shadow-xs">
-        <div className="mx-auto flex max-w-md items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Wrench className="h-4 w-4 text-brand" />
-            <span className="text-sm font-bold tracking-tight">
-              GuardaRed · Cuadrilla
-            </span>
-          </div>
-          <div className="flex items-center gap-3">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1 text-xs text-slate-300 hover:text-white"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Inicio
-          </Link>
-            <button
-              type="button"
-              onClick={handleCerrarSesion}
-              className="inline-flex items-center gap-1 rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-200 transition hover:bg-slate-800 hover:text-white"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Cerrar sesión
-            </button>
-          </div>
-        </div>
-      </header>
+      <Navbar variant="dark" etiqueta="Cuadrilla" />
 
       <main className="mx-auto w-full max-w-md flex-1 space-y-4 px-4 py-5">
         {errorCarga && (
@@ -436,12 +417,9 @@ export default function VistaCuadrillaPage() {
         )}
 
         <section aria-label="Órdenes asignadas" className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h1 className="text-xs font-bold tracking-wider text-slate-500 uppercase">
-              Órdenes asignadas ({ordenes.length})
-            </h1>
-            <span className="text-[11px] text-slate-400">En terreno</span>
-          </div>
+          <h1 className="text-sm font-bold text-slate-900">
+            Órdenes asignadas ({ordenes.length})
+          </h1>
 
           {cargando ? (
             <div
@@ -456,39 +434,62 @@ export default function VistaCuadrillaPage() {
               <p className="text-sm font-bold text-slate-800">
                 Sin órdenes despachadas por ahora
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-600">
                 Cuando la municipalidad apruebe y se despache un ticket,
                 aparecerá aquí.
               </p>
             </div>
           ) : (
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {ordenes.map((o) => {
+            <div
+              role="tablist"
+              aria-label="Órdenes asignadas"
+              className="flex flex-wrap gap-2"
+              onKeyDown={(e) => {
+                if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
+                e.preventDefault();
+                const i = ordenesOrdenadas.findIndex((o) => o.id === ordenActiva?.id);
+                const n = ordenesOrdenadas.length;
+                const j =
+                  e.key === "Home" ? 0
+                  : e.key === "End" ? n - 1
+                  : e.key === "ArrowRight" ? (i + 1) % n
+                  : (i - 1 + n) % n;
+                const destino = ordenesOrdenadas[j];
+                elegirOrden(destino.id);
+                document.getElementById(`tab-orden-${destino.id}`)?.focus();
+              }}
+            >
+              {ordenesOrdenadas.map((o) => {
                 const activa = ordenActiva?.id === o.id;
                 return (
                   <button
                     key={o.id}
+                    id={`tab-orden-${o.id}`}
                     type="button"
-                    aria-pressed={activa}
-                    onClick={() => {
-                      setOrdenActivaId(o.id);
-                      setOrdenSolicitadaNoDisponible(false);
-                      setErrorCierre(null);
-                      setMensajeExito(null);
-                    }}
-                    className={`shrink-0 rounded-xl border px-3.5 py-2 text-left transition ${
+                    role="tab"
+                    aria-selected={activa}
+                    aria-controls="panel-orden"
+                    tabIndex={activa ? 0 : -1}
+                    onClick={() => elegirOrden(o.id)}
+                    className={`min-h-11 rounded-xl border px-3.5 py-2 text-left transition ${
                       activa
                         ? "border-brand bg-brand text-white shadow-xs"
-                        : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
+                        : o.estado === "cerrado"
+                        ? "border-slate-200 bg-slate-50 text-slate-700 hover:bg-white"
+                        : "border-slate-300 bg-white text-slate-900 hover:bg-slate-50"
                     }`}
                   >
                     <p className="text-xs font-bold">Orden #{o.id}</p>
                     <p
-                      className={`text-[10px] ${
-                        activa ? "text-blue-100" : "text-slate-500"
+                      className={`text-2xs ${
+                        activa ? "text-blue-50" : "text-slate-600"
                       }`}
                     >
-                      {ETIQUETA_ESTADO[o.estado]}
+                      {o.estado === "despachado" && o.foto_despues_url
+                        ? estadoVerificacion(o) === "rechazada"
+                          ? "Foto rechazada"
+                          : "Foto en verificación"
+                        : ETIQUETA_ESTADO[o.estado]}
                     </p>
                   </button>
                 );
@@ -498,12 +499,17 @@ export default function VistaCuadrillaPage() {
         </section>
 
         {ordenActiva && (
-          <>
+          <div
+            id="panel-orden"
+            role="tabpanel"
+            aria-labelledby={`tab-orden-${ordenActiva.id}`}
+            className="space-y-4"
+          >
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="text-[11px] font-bold tracking-wider text-brand uppercase">
-                    ORDEN DE TRABAJO #{ordenActiva.id}
+                  <span className="text-xs font-semibold text-brand">
+                    Orden de trabajo #{ordenActiva.id}
                   </span>
                   <h2 className="mt-0.5 text-lg font-bold text-slate-900">
                     {ordenActiva.direccion ??
@@ -511,17 +517,11 @@ export default function VistaCuadrillaPage() {
                   </h2>
                 </div>
 
-                {badgeRiesgo && (
-                  <span
-                    className={`${badgeRiesgo.clase} shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase`}
-                  >
-                    {badgeRiesgo.texto}
-                  </span>
-                )}
+                <RiskBadge nivel={ordenActiva.riesgo} />
               </div>
 
-              <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                <MapPin className="h-4 w-4 shrink-0 text-slate-400" />
+              <div className="flex items-center gap-1.5 text-xs text-slate-600">
+                <MapPin className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
                 <span>
                   GPS: {ordenActiva.lat.toFixed(5)}, {ordenActiva.lng.toFixed(5)}
                 </span>
@@ -538,26 +538,26 @@ export default function VistaCuadrillaPage() {
                   href={googleMapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-1.5 rounded-xl bg-brand py-3 text-xs font-semibold text-white transition hover:bg-brand-hover"
+                  className={clasesBoton("primary")}
                 >
-                  <Navigation className="h-4 w-4" />
+                  <Navigation className="h-4 w-4" aria-hidden="true" />
                   Google Maps
                 </a>
                 <a
                   href={wazeUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-1.5 rounded-xl bg-navy py-3 text-xs font-semibold text-white transition hover:opacity-90"
+                  className={clasesBoton("dark")}
                 >
-                  <ExternalLink className="h-4 w-4" />
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
                   Abrir Waze
                 </a>
               </div>
 
               {ordenActiva.foto_antes_url && (
                 <div className="space-y-1.5 pt-1">
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">
-                    Evidencia inicial del punto
+                  <p className="text-xs font-semibold text-slate-600">
+                    Foto del reporte (antes)
                   </p>
                   <div className="h-44 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -595,15 +595,14 @@ export default function VistaCuadrillaPage() {
                   </p>
                 )}
 
-                <button
-                  type="button"
+                <Button
+                  className="w-full"
                   disabled={aceptandoOrden}
                   onClick={() => handleAceptarOrden(ordenActiva.id)}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 text-sm font-semibold text-white transition hover:bg-brand-hover disabled:opacity-50"
                 >
-                  <CheckCircle2 className="h-4 w-4" />
-                  {aceptandoOrden ? "Aceptando orden..." : "Aceptar orden"}
-                </button>
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  {aceptandoOrden ? "Aceptando orden…" : "Aceptar orden"}
+                </Button>
               </section>
             )}
 
@@ -611,10 +610,10 @@ export default function VistaCuadrillaPage() {
               <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 space-y-3">
                 <div className="flex items-center gap-2 text-emerald-800">
                   <CheckCircle2 className="h-5 w-5 shrink-0" />
-                  <h3 className="text-sm font-bold">Orden cerrada</h3>
+                  <h3 className="text-sm font-bold">Orden cerrada · despeje verificado</h3>
                 </div>
-                <p className="text-xs text-emerald-700">
-                  El ticket figura cerrado con registro fotográfico posterior.
+                <p className="text-xs text-emerald-800">
+                  La foto del después confirmó el despeje. El vecino ya recibió el aviso y el oficio.
                 </p>
                 {ordenActiva.foto_despues_url && (
                   <div className="h-44 overflow-hidden rounded-xl border border-emerald-200 bg-white">
@@ -637,21 +636,47 @@ export default function VistaCuadrillaPage() {
               >
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
-                    Evidencia posterior en terreno
+                    Foto del después
                   </h3>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {fotoYaEnviadaEnDespachado
-                      ? "Foto enviada, en verificación. Puedes reemplazarla si necesitas subir otra toma."
-                      : "Sube una fotografía del trabajo realizado en el tendido."}
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    {verificacionActiva === "rechazada"
+                      ? "La revisión no confirmó el despeje. Toma otra foto donde se vea el cable libre de ramas."
+                      : fotoYaEnviadaEnDespachado
+                      ? "Tu foto se está revisando. La orden se cierra sola cuando se confirme el despeje."
+                      : "Cuando termines la poda, toma una foto donde se vea el cable despejado."}
                   </p>
                 </div>
 
+                {verificacionActiva === "rechazada" && (
+                  <p
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+                  >
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      <span className="font-semibold">Foto rechazada.</span>{" "}
+                      {ordenActiva.verificacion?.descripcion}
+                    </span>
+                  </p>
+                )}
+
                 {fotoYaEnviadaEnDespachado && ordenActiva.foto_despues_url && (
                   <div className="space-y-1.5">
-                    <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
-                      Foto enviada, en verificación
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        verificacionActiva === "rechazada"
+                          ? "bg-red-100 text-red-800"
+                          : "bg-amber-100 text-amber-900"
+                      }`}
+                    >
+                      {verificacionActiva === "rechazada" ? (
+                        <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <Hourglass className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      {verificacionActiva === "rechazada" ? "Foto rechazada" : "En verificación"}
                     </span>
-                    <div className="h-44 overflow-hidden rounded-xl border border-amber-200 bg-slate-100">
+                    <div className="h-44 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={ordenActiva.foto_despues_url}
@@ -662,16 +687,19 @@ export default function VistaCuadrillaPage() {
                   </div>
                 )}
 
-                <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center transition hover:border-brand hover:bg-blue-50/40">
-                  <Camera className="h-6 w-6 text-brand" />
-                  <span className="mt-2 text-xs font-semibold text-slate-800">
-                    {archivoFoto
-                      ? archivoFoto.name
-                      : "Tomar foto o seleccionar imagen"}
-                  </span>
-                  <span className="mt-0.5 text-[11px] text-slate-400">
-                    JPEG, PNG o WebP · Máximo 10 MB
-                  </span>
+                <label
+                  className={
+                    archivoFoto
+                      ? "flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-line-strong bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
+                      : clasesBoton("primary", "w-full cursor-pointer py-3.5")
+                  }
+                >
+                  <Camera className="h-5 w-5" aria-hidden="true" />
+                  {archivoFoto
+                    ? "Cambiar foto"
+                    : fotoYaEnviadaEnDespachado
+                    ? "Tomar otra foto del después"
+                    : "Tomar foto del después"}
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
@@ -680,6 +708,9 @@ export default function VistaCuadrillaPage() {
                     className="sr-only"
                   />
                 </label>
+                <p className="-mt-2 text-center text-xs text-slate-600">
+                  {archivoFoto ? archivoFoto.name : "JPEG, PNG o WebP · máximo 10 MB"}
+                </p>
 
                 {previewUrl && (
                   <div className="h-44 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
@@ -710,17 +741,20 @@ export default function VistaCuadrillaPage() {
                   </p>
                 )}
 
-                <button
-                  type="submit"
-                  disabled={enviandoCierre || !archivoFoto}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-whatsapp py-3.5 text-sm font-semibold text-white transition hover:bg-whatsapp-hover disabled:opacity-50"
-                >
-                  <Upload className="h-4 w-4" />
-                  {enviandoCierre ? "Subiendo foto..." : "Subir foto del después"}
-                </button>
+                {archivoFoto && (
+                  <Button
+                    type="submit"
+                    variant="whatsapp"
+                    className="w-full py-3.5"
+                    disabled={enviandoCierre}
+                  >
+                    <Upload className="h-4 w-4" aria-hidden="true" />
+                    {enviandoCierre ? "Enviando foto…" : "Enviar foto para cerrar la orden"}
+                  </Button>
+                )}
               </form>
             )}
-          </>
+          </div>
         )}
       </main>
     </div>

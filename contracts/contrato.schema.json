@@ -231,7 +231,8 @@
         "oficio_url",
         "created_at",
         "updated_at",
-        "closed_at"
+        "closed_at",
+        "verificacion"
       ],
       "properties": {
         "id": {
@@ -357,6 +358,17 @@
             "null"
           ],
           "format": "date-time"
+        },
+        "verificacion": {
+          "description": "Resultado de la última verificación de la foto del después (#14). null si no hay foto o aún no se verifica; se vuelve a null al subir otra foto.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/VerificacionDespeje"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -375,7 +387,8 @@
         "foto_despues_url",
         "oficio_url",
         "created_at",
-        "updated_at"
+        "updated_at",
+        "verificacion"
       ],
       "properties": {
         "id": {
@@ -436,6 +449,17 @@
         "updated_at": {
           "type": "string",
           "format": "date-time"
+        },
+        "verificacion": {
+          "description": "Resultado de la última verificación de la foto del después (#14). null si no hay foto o aún no se verifica; se vuelve a null al subir otra foto.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/VerificacionDespeje"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     }

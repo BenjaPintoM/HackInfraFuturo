@@ -137,6 +137,8 @@ export interface Ticket {
   updated_at: string;
   /** Fecha-hora ISO 8601 de cierre del ticket. */
   closed_at: string | null;
+  /** Última verificación de la foto del después; `null` sin foto o mientras se verifica. */
+  verificacion: VerificacionDespeje | null;
 }
 
 /**
@@ -157,6 +159,8 @@ export interface TicketPublico {
   created_at: string;
   /** Fecha-hora ISO 8601 de última actualización. */
   updated_at: string;
+  /** Última verificación de la foto del después (sin datos personales). */
+  verificacion: VerificacionDespeje | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -195,17 +199,17 @@ export function puedeTransicionar(
 /** Etiquetas legibles en español para cada estado en la UI de seguimiento. */
 export const ETIQUETA_ESTADO: Record<EstadoTicket, string> = {
   recibido: "Reporte recibido",
-  analizado: "Analizado por IA",
+  analizado: "Riesgo evaluado",
   aprobado: "Despacho aprobado",
   despachado: "Cuadrilla en camino",
   cerrado: "Resuelto",
   descartado: "Descartado",
 };
 
-/** Colores hexadecimales por nivel de riesgo para los marcadores de Leaflet. */
+/** Colores por nivel de riesgo para los marcadores de Leaflet (iguales a los tokens riesgo-* de la web). */
 export const COLOR_RIESGO: Record<NivelRiesgo, string> = {
-  bajo: "#16a34a",
-  medio: "#f59e0b",
+  bajo: "#15803d",
+  medio: "#d97706",
   critico: "#dc2626",
 };
 
