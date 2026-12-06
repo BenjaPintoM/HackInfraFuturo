@@ -1,0 +1,9 @@
+{
+  "escena_valida": true,
+  "contacto": "contacto",
+  "tipo_linea": "media_tension",
+  "follaje": "moderado",
+  "confianza": 0.95,
+  "descripcion": "Ramas de árbol en contacto directo con líneas de media tensión generando arco eléctrico.",
+  "fotograma_principal": 1
+}

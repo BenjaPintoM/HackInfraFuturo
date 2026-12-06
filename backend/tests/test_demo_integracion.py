@@ -56,8 +56,20 @@ def test_escenarios_por_defecto_validan_y_dan_critico():
     assert calcular_riesgo(analisis, clima).nivel == "critico"
 
 
+def test_grabaciones_reales_de_demo_validan_y_caso_critico_da_critico():
+    for archivo in (CACHE_REPO / "vision").glob("*.json"):
+        AnalisisVision.model_validate_json(archivo.read_text())
+    for archivo in (CACHE_REPO / "clima").glob("*.json"):
+        Clima.model_validate_json(archivo.read_text())
+
+    critico = AnalisisVision.model_validate_json((CACHE_REPO / "vision" / "8fda89d599110e81.json").read_text())
+    clima_lc = Clima.model_validate_json((CACHE_REPO / "clima" / "-33.406_-70.510.json").read_text())
+    assert calcular_riesgo(critico, clima_lc).nivel == "critico"
+
+
 @respx.mock
 def test_vision_graba_y_luego_reproduce_sin_llamar_a_la_ia(cache: Path):
+    antes = {p.name for p in (cache / "vision").glob("*.json")}
     ruta = respx.post(URL_GEMINI).mock(return_value=_respuesta_ia(ANALISIS_REAL))
 
     primero = analizar_fotogramas(FOTOGRAMAS, proveedores=[GEMINI])
@@ -65,7 +77,8 @@ def test_vision_graba_y_luego_reproduce_sin_llamar_a_la_ia(cache: Path):
 
     assert primero == segundo == AnalisisVision.model_validate(ANALISIS_REAL)
     assert ruta.call_count == 1
-    assert len([p for p in (cache / "vision").glob("*.json") if p.name != "_default.json"]) == 1
+    despues = {p.name for p in (cache / "vision").glob("*.json")}
+    assert len(despues - antes) == 1
 
 
 @respx.mock

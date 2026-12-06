@@ -1,0 +1,9 @@
+{
+  "escena_valida": false,
+  "contacto": "despejado",
+  "tipo_linea": "desconocida",
+  "follaje": "ralo",
+  "confianza": 0.0,
+  "descripcion": "No se observa vegetacion en los fotogramas, solo cables de alta tension y cielo.",
+  "fotograma_principal": 0
+}
