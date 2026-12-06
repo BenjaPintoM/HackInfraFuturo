@@ -177,6 +177,26 @@ class _ServicioWhatsApp:
             mensaje_vecino_descartado(ticket, motivo=motivo),
         )
 
+    def enviar_documento(
+        self,
+        to_phone: str,
+        document_url: str,
+        filename: str,
+        caption: str = "",
+    ) -> dict[str, Any]:
+        texto = f"{caption}\n{document_url}".strip() if caption else document_url
+        return self.enviar_mensaje(to_phone, texto)
+
+    def notificar_vecino_oficio(self, ticket: Ticket) -> dict[str, Any]:
+        if not ticket.oficio_url:
+            return {"sent": False, "reason": "missing_oficio"}
+        return self.enviar_documento(
+            ticket.reporter_phone,
+            ticket.oficio_url,
+            filename=f"oficio-guardared-{ticket.id}.pdf",
+            caption=f"Oficio de respaldo — Ticket #{ticket.id}",
+        )
+
 
 class TwilioWhatsAppService(_ServicioWhatsApp):
     def __init__(
@@ -314,6 +334,63 @@ class MetaWhatsAppService(_ServicioWhatsApp):
             return {"sent": True, "sid": wamid, "response": data}
         except httpx.HTTPError as exc:
             logger.error("Error enviando WhatsApp a %s: %s", masked, exc)
+            return {"sent": False, "reason": str(exc)}
+
+    def enviar_documento(
+        self,
+        to_phone: str,
+        document_url: str,
+        filename: str,
+        caption: str = "",
+    ) -> dict[str, Any]:
+        """Envía un PDF/documento vía Meta Cloud API (`type: document`) sin propagar excepciones."""
+        masked = mask_phone(to_phone) if to_phone else "(vacío)"
+        if not self.is_configured():
+            logger.warning("Meta WhatsApp no configurado; se omite envío de documento a %s.", masked)
+            return {"sent": False, "reason": "unconfigured"}
+        if not to_phone or not to_phone.strip():
+            logger.warning("Teléfono destino vacío; se omite envío de documento.")
+            return {"sent": False, "reason": "missing_recipient"}
+
+        document: dict[str, str] = {
+            "link": document_url,
+            "filename": filename,
+        }
+        if caption:
+            document["caption"] = caption
+
+        payload = {
+            "messaging_product": "whatsapp",
+            "recipient_type": "individual",
+            "to": to_phone.strip().removeprefix("whatsapp:").removeprefix("+"),
+            "type": "document",
+            "document": document,
+        }
+        try:
+            resp = httpx.post(
+                self._url(f"{self.phone_number_id}/messages"),
+                json=payload,
+                headers=self._auth(),
+                timeout=self.timeout,
+            )
+            if resp.is_error:
+                logger.error(
+                    "Meta rechazó el documento a %s: HTTP %s %s",
+                    masked,
+                    resp.status_code,
+                    resp.text[:300],
+                )
+                return {
+                    "sent": False,
+                    "reason": f"HTTP {resp.status_code}",
+                    "response": resp.text[:300],
+                }
+            data = resp.json() if resp.content else {}
+            wamid = (data.get("messages") or [{}])[0].get("id")
+            logger.info("Documento WhatsApp enviado a %s (id=%s).", masked, wamid)
+            return {"sent": True, "sid": wamid, "response": data}
+        except httpx.HTTPError as exc:
+            logger.error("Error enviando documento WhatsApp a %s: %s", masked, exc)
             return {"sent": False, "reason": str(exc)}
 
     def descargar_media(self, media_id: str) -> tuple[bytes, str]:

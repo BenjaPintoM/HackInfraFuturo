@@ -135,6 +135,7 @@ def test_get_ticket_publico_sin_datos_personales(client: TestClient):
     assert data["estado"] == "analizado"
     assert data["riesgo"] == "critico"
     assert data["direccion"] == "Av. Los Aromos 1234, Temuco"
+    assert "oficio_url" in data
     assert "reporter_phone" not in data
     assert "analisis" not in data
     assert "clima" not in data

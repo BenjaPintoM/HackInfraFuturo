@@ -151,7 +151,7 @@
       "description": "Respuesta de GET /api/tickets/{id}/publico para la página de seguimiento. Nunca incluye datos personales (teléfono del vecino) ni el análisis completo.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "estado", "riesgo", "direccion", "lat", "lng", "foto_antes_url", "foto_despues_url", "created_at", "updated_at"],
+      "required": ["id", "estado", "riesgo", "direccion", "lat", "lng", "foto_antes_url", "foto_despues_url", "oficio_url", "created_at", "updated_at"],
       "properties": {
         "id": { "type": "integer", "minimum": 1 },
         "estado": { "$ref": "#/$defs/EstadoTicket" },
@@ -161,6 +161,7 @@
         "lng": { "type": "number", "minimum": -180, "maximum": 180 },
         "foto_antes_url": { "type": ["string", "null"] },
         "foto_despues_url": { "type": ["string", "null"] },
+        "oficio_url": { "type": ["string", "null"] },
         "created_at": { "type": "string", "format": "date-time" },
         "updated_at": { "type": "string", "format": "date-time" }
       }

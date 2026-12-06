@@ -150,6 +150,7 @@ export interface TicketPublico {
   lng: number;
   foto_antes_url: string | null;
   foto_despues_url: string | null;
+  oficio_url: string | null;
   /** Fecha-hora ISO 8601 de creación. */
   created_at: string;
   /** Fecha-hora ISO 8601 de última actualización. */
