@@ -14,15 +14,24 @@ interface VozSesionResponse {
 interface Props {
   ticketId: number;
   apiUrl: string;
+  onEstadoChange?: (activa: boolean) => void;
 }
 
-const TARGET_SAMPLE_RATE = 16000;
+const INPUT_SAMPLE_RATE = 16000;
+
+function parseOutputSampleRate(format: unknown): number {
+  if (typeof format !== "string") return INPUT_SAMPLE_RATE;
+  const match = /^pcm_(\d+)$/.exec(format.trim().toLowerCase());
+  if (!match) return INPUT_SAMPLE_RATE;
+  const rate = Number(match[1]);
+  return Number.isFinite(rate) && rate >= 8000 ? rate : INPUT_SAMPLE_RATE;
+}
 
 function downsampleToInt16(
   input: Float32Array,
   sourceSampleRate: number
 ): Int16Array {
-  if (sourceSampleRate === TARGET_SAMPLE_RATE) {
+  if (sourceSampleRate === INPUT_SAMPLE_RATE) {
     const out = new Int16Array(input.length);
     for (let i = 0; i < input.length; i += 1) {
       const s = Math.max(-1, Math.min(1, input[i]));
@@ -30,7 +39,7 @@ function downsampleToInt16(
     }
     return out;
   }
-  const ratio = sourceSampleRate / TARGET_SAMPLE_RATE;
+  const ratio = sourceSampleRate / INPUT_SAMPLE_RATE;
   const newLength = Math.round(input.length / ratio);
   const out = new Int16Array(newLength);
   let offsetBuffer = 0;
@@ -74,7 +83,11 @@ function base64ToFloat32(b64: string): Float32Array {
   return out;
 }
 
-export default function LlamadaAgenteButton({ ticketId, apiUrl }: Props) {
+export default function LlamadaAgenteButton({
+  ticketId,
+  apiUrl,
+  onEstadoChange,
+}: Props) {
   const [estado, setEstado] = useState<"idle" | "conectando" | "activa">("idle");
   const [ultimoTexto, setUltimoTexto] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,9 +96,30 @@ export default function LlamadaAgenteButton({ ticketId, apiUrl }: Props) {
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const processorRef = useRef<ScriptProcessorNode | null>(null);
+  const outputSampleRateRef = useRef<number>(INPUT_SAMPLE_RATE);
   const nextPlayTimeRef = useRef<number>(0);
+  const activeSourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
+  const onEstadoChangeRef = useRef(onEstadoChange);
+  onEstadoChangeRef.current = onEstadoChange;
+
+  const detenerAudioProgramado = useCallback(() => {
+    activeSourcesRef.current.forEach((src) => {
+      try {
+        src.stop();
+      } catch {
+        // Ignorar si ya finalizó
+      }
+    });
+    activeSourcesRef.current.clear();
+    if (audioCtxRef.current) {
+      nextPlayTimeRef.current = audioCtxRef.current.currentTime;
+    } else {
+      nextPlayTimeRef.current = 0;
+    }
+  }, []);
 
   const detenerLlamada = useCallback(() => {
+    detenerAudioProgramado();
     if (wsRef.current) {
       try {
         wsRef.current.close();
@@ -106,9 +140,11 @@ export default function LlamadaAgenteButton({ ticketId, apiUrl }: Props) {
       audioCtxRef.current.close().catch(() => undefined);
       audioCtxRef.current = null;
     }
+    outputSampleRateRef.current = INPUT_SAMPLE_RATE;
     nextPlayTimeRef.current = 0;
     setEstado("idle");
-  }, []);
+    onEstadoChangeRef.current?.(false);
+  }, [detenerAudioProgramado]);
 
   useEffect(() => {
     return () => {
@@ -122,12 +158,20 @@ export default function LlamadaAgenteButton({ ticketId, apiUrl }: Props) {
     const floats = base64ToFloat32(audioBase64);
     if (floats.length === 0) return;
 
-    const buffer = ctx.createBuffer(1, floats.length, TARGET_SAMPLE_RATE);
+    const buffer = ctx.createBuffer(
+      1,
+      floats.length,
+      outputSampleRateRef.current
+    );
     buffer.getChannelData(0).set(floats);
 
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(ctx.destination);
+    activeSourcesRef.current.add(source);
+    source.onended = () => {
+      activeSourcesRef.current.delete(source);
+    };
 
     const now = ctx.currentTime;
     const startAt = Math.max(now, nextPlayTimeRef.current);
@@ -139,6 +183,7 @@ export default function LlamadaAgenteButton({ ticketId, apiUrl }: Props) {
     setError(null);
     setUltimoTexto(null);
     setEstado("conectando");
+    onEstadoChangeRef.current?.(true);
 
     try {
       const headers: Record<string, string> = {};
@@ -172,6 +217,9 @@ export default function LlamadaAgenteButton({ ticketId, apiUrl }: Props) {
       streamRef.current = stream;
 
       const audioCtx = new AudioContext();
+      if (audioCtx.state === "suspended") {
+        await audioCtx.resume();
+      }
       audioCtxRef.current = audioCtx;
       nextPlayTimeRef.current = audioCtx.currentTime;
 
@@ -205,7 +253,14 @@ export default function LlamadaAgenteButton({ ticketId, apiUrl }: Props) {
       ws.onmessage = (event) => {
         try {
           const msg = JSON.parse(String(event.data));
-          if (msg.type === "ping" && msg.ping_event?.event_id != null) {
+          if (
+            msg.type === "conversation_initiation_metadata" &&
+            msg.conversation_initiation_metadata_event?.agent_output_audio_format
+          ) {
+            outputSampleRateRef.current = parseOutputSampleRate(
+              msg.conversation_initiation_metadata_event.agent_output_audio_format
+            );
+          } else if (msg.type === "ping" && msg.ping_event?.event_id != null) {
             ws.send(
               JSON.stringify({
                 type: "pong",
@@ -220,7 +275,7 @@ export default function LlamadaAgenteButton({ ticketId, apiUrl }: Props) {
           ) {
             setUltimoTexto(msg.agent_response_event.agent_response);
           } else if (msg.type === "interruption") {
-            nextPlayTimeRef.current = audioCtx.currentTime;
+            detenerAudioProgramado();
           }
         } catch {
           // Ignorar frames no JSON

@@ -148,6 +148,9 @@ export default function DashboardComunalPage() {
     useState<EstadoRealtime>("conectando");
   const [aprobandoId, setAprobandoId] = useState<number | null>(null);
   const [errorAprobar, setErrorAprobar] = useState<string | null>(null);
+  const [llamadaActivaTicketId, setLlamadaActivaTicketId] = useState<
+    number | null
+  >(null);
 
   useEffect(() => {
     let montado = true;
@@ -723,10 +726,16 @@ export default function DashboardComunalPage() {
                       )}
                     </div>
 
-                    {ticketDestacado.estado === "aprobado" && (
+                    {(ticketDestacado.estado === "aprobado" ||
+                      llamadaActivaTicketId === ticketDestacado.id) && (
                       <LlamadaAgenteButton
                         ticketId={ticketDestacado.id}
                         apiUrl={API_URL}
+                        onEstadoChange={(activa) =>
+                          setLlamadaActivaTicketId(
+                            activa ? ticketDestacado.id : null
+                          )
+                        }
                       />
                     )}
                   </>
