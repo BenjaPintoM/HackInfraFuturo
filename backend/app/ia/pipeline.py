@@ -30,6 +30,11 @@ from app.ia.clima import obtener_clima
 from app.ia.frames import ErrorFotogramas, Fotograma, mejores_fotogramas
 from app.ia.riesgo import calcular_riesgo, determinar_jurisdiccion
 from app.ia.vision import ErrorVision, analizar_fotogramas
+from app.services.gamificacion import (
+    GamificacionService,
+    formatear_resumen_puntos,
+    registrar as registrar_gamificacion,
+)
 from app.services.whatsapp import WhatsAppNotifier, get_whatsapp_notifier
 
 log = logging.getLogger(__name__)
@@ -136,6 +141,7 @@ def procesar_ticket(
     lng: float,
     *,
     whatsapp: WhatsAppNotifier | None = None,
+    gamificacion: GamificacionService | None = None,
 ) -> ResultadoAnalisis:
     resultado = analizar_video(video, lat, lng)
     _, fila = _guardar_resultado_con_fila(supabase, ticket_id, resultado)
@@ -144,9 +150,17 @@ def procesar_ticket(
     if fila is not None:
         try:
             ticket = Ticket.model_validate(fila)
+            res_gam = registrar_gamificacion(ticket, resultado.estado, service=gamificacion)
+            resumen_puntos = formatear_resumen_puntos(res_gam)
             notifier = whatsapp or get_whatsapp_notifier()
             if resultado.estado == "analizado":
-                notifier.notificar_vecino_ticket_creado(ticket)
+                if resumen_puntos:
+                    try:
+                        notifier.notificar_vecino_ticket_creado(ticket, resumen_puntos=resumen_puntos)
+                    except TypeError:
+                        notifier.notificar_vecino_ticket_creado(ticket)
+                else:
+                    notifier.notificar_vecino_ticket_creado(ticket)
             else:
                 notifier.notificar_vecino_descartado(ticket, motivo=resultado.motivo)
         except Exception as exc:

@@ -24,6 +24,11 @@ from app.config import settings
 from app.contrato import VerificacionDespeje
 from app.ia.verificacion import verificar_despeje
 from app.ia.vision import ErrorConfiguracion, ErrorServicioIA, ErrorVision
+from app.services.gamificacion import (
+    GamificacionService,
+    formatear_resumen_puntos,
+    registrar as registrar_gamificacion,
+)
 from app.services.supabase_client import (
     ConcurrentStateError,
     SupabaseAPIError,
@@ -103,6 +108,7 @@ def _ejecutar_verificacion(
     verificar: Callable[..., VerificacionDespeje],
     descargar: Callable[[str], bytes],
     emitir: Callable[..., object] | None,
+    gamificacion: GamificacionService | None = None,
 ) -> VerificacionDespeje | None:
     try:
         ticket = repo.get_ticket(ticket_id)
@@ -201,8 +207,17 @@ def _ejecutar_verificacion(
             )
             return None
 
+        res_gam = registrar_gamificacion(updated, "cerrado", service=gamificacion)
+        resumen_puntos = formatear_resumen_puntos(res_gam)
+
         try:
-            whatsapp.notificar_vecino_cierre(updated)
+            if resumen_puntos:
+                try:
+                    whatsapp.notificar_vecino_cierre(updated, resumen_puntos=resumen_puntos)
+                except TypeError:
+                    whatsapp.notificar_vecino_cierre(updated)
+            else:
+                whatsapp.notificar_vecino_cierre(updated)
         except Exception as exc:
             logger.warning(
                 "Ticket #%s cerrado, pero falló la notificación al vecino por WhatsApp: %s",
@@ -299,6 +314,7 @@ def verificar_y_cerrar(
     verificar: Callable[..., VerificacionDespeje] = verificar_despeje,
     descargar: Callable[[str], bytes] = descargar_foto,
     emitir: Callable[..., object] | None = None,
+    gamificacion: GamificacionService | None = None,
 ) -> VerificacionDespeje | None:
     """Verifica la foto del después y cierra el ticket (con su oficio) o solicita una nueva foto.
 
@@ -312,6 +328,7 @@ def verificar_y_cerrar(
             verificar=verificar,
             descargar=descargar,
             emitir=emitir,
+            gamificacion=gamificacion,
         )
     except Exception:
         logger.exception(

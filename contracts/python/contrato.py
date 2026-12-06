@@ -19,6 +19,19 @@ TipoLinea = Literal["media_tension", "baja_tension", "telecomunicaciones", "desc
 Follaje = Literal["denso", "moderado", "ralo"]
 NivelRiesgo = Literal["bajo", "medio", "critico"]
 Jurisdiccion = Literal["municipal", "electrica"]
+InsigniaCodigo = Literal[
+    "primer_reporte",
+    "primer_reporte_critico",
+    "previsor",
+    "podas_logradas",
+]
+TipoEventoPuntos = Literal[
+    "reporte_aceptado",
+    "bono_riesgo_medio",
+    "bono_riesgo_critico",
+    "co_reporte",
+    "poda_verificada",
+]
 
 
 class _Estricto(BaseModel):
@@ -100,11 +113,11 @@ class Ticket(_Estricto):
     closed_at: datetime | None = None
     verificacion: VerificacionDespeje | None = None
 
-    def a_publico(self) -> TicketPublico:
+    def a_publico(self, *, puntos_otorgados: int | None = None) -> TicketPublico:
         """Proyección sin datos personales para la página de seguimiento."""
-        return TicketPublico.model_validate(
-            self.model_dump(include=set(TicketPublico.model_fields))
-        )
+        datos = self.model_dump(include=set(TicketPublico.model_fields) - {"puntos_otorgados"})
+        datos["puntos_otorgados"] = puntos_otorgados
+        return TicketPublico.model_validate(datos)
 
 
 class TicketPublico(_Estricto):
@@ -122,6 +135,50 @@ class TicketPublico(_Estricto):
     created_at: datetime
     updated_at: datetime
     verificacion: VerificacionDespeje | None = None
+    puntos_otorgados: Annotated[int, Field(ge=0)] | None = None
+
+
+# --- Gamificación ciudadana (#61) -----------------------------------------
+
+
+class Insignia(_Estricto):
+    """Estado de una insignia en el perfil vecinal."""
+
+    codigo: InsigniaCodigo
+    desbloqueada: bool
+    detalle: str | None = None
+
+
+class EventoPuntos(_Estricto):
+    """Registro del ledger de puntos mostrado en el historial del perfil vecinal."""
+
+    ticket_id: Annotated[int, Field(ge=1)]
+    tipo: TipoEventoPuntos
+    descripcion: Annotated[str, Field(min_length=1, max_length=200)]
+    puntos: Annotated[int, Field(ge=0)]
+    created_at: datetime
+
+
+class FilaRanking(_Estricto):
+    """Fila pública de GET /api/vecinos/ranking (solo alias, sin teléfono)."""
+
+    posicion: Annotated[int, Field(ge=1)]
+    alias: Annotated[str, Field(min_length=1, max_length=60)]
+    nivel: Annotated[str, Field(min_length=1, max_length=60)]
+    puntos: Annotated[int, Field(ge=0)]
+
+
+class PerfilVecino(_Estricto):
+    """Respuesta de GET /api/vecinos/perfil/{token}. Sin teléfono."""
+
+    alias: Annotated[str, Field(min_length=1, max_length=60)]
+    comuna: str | None
+    puntos: Annotated[int, Field(ge=0)]
+    nivel: Annotated[str, Field(min_length=1, max_length=60)]
+    siguiente_nivel: str | None
+    puntos_para_siguiente: Annotated[int, Field(ge=0)]
+    insignias: list[Insignia]
+    historial: list[EventoPuntos]
 
 
 # --- Máquina de estados ---------------------------------------------------

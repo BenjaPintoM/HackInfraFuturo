@@ -81,14 +81,20 @@ def build_google_maps_url(lat: float, lng: float) -> str:
     return f"https://www.google.com/maps/search/?api=1&query={lat},{lng}"
 
 
-def mensaje_vecino_ticket_creado(ticket: Ticket, app_base_url: str | None = None) -> str:
+def mensaje_vecino_ticket_creado(
+    ticket: Ticket,
+    app_base_url: str | None = None,
+    *,
+    resumen_puntos: str | None = None,
+) -> str:
     direccion = ticket.direccion or f"{ticket.lat:.5f}, {ticket.lng:.5f}"
     tracking = build_tracking_url(ticket.id, app_base_url)
     riesgo_txt = f"\nNivel de riesgo: {ticket.riesgo.upper()}" if ticket.riesgo else ""
+    puntos_txt = f"\n{resumen_puntos}" if resumen_puntos else ""
     return (
         f"GuardaRed — Reporte registrado (Ticket #{ticket.id})\n"
         f"Ubicación: {direccion}{riesgo_txt}\n"
-        f"Sigue el estado aquí: {tracking}"
+        f"Sigue el estado aquí: {tracking}{puntos_txt}"
     )
 
 
@@ -112,13 +118,19 @@ def mensaje_cuadrilla_despacho(ticket: Ticket, app_base_url: str | None = None) 
     )
 
 
-def mensaje_vecino_cierre(ticket: Ticket, app_base_url: str | None = None) -> str:
+def mensaje_vecino_cierre(
+    ticket: Ticket,
+    app_base_url: str | None = None,
+    *,
+    resumen_puntos: str | None = None,
+) -> str:
     direccion = ticket.direccion or f"{ticket.lat:.5f}, {ticket.lng:.5f}"
     tracking = build_tracking_url(ticket.id, app_base_url)
+    puntos_txt = f"\n{resumen_puntos}" if resumen_puntos else ""
     return (
         f"GuardaRed — Ticket #{ticket.id} cerrado\n"
         f"La cuadrilla completó y verificó el despeje en {direccion}.\n"
-        f"Revisa el respaldo aquí: {tracking}"
+        f"Revisa el respaldo aquí: {tracking}{puntos_txt}"
     )
 
 
@@ -151,10 +163,19 @@ class _ServicioWhatsApp:
                 self.app_base_url,
             )
 
-    def notificar_vecino_ticket_creado(self, ticket: Ticket) -> dict[str, Any]:
+    def notificar_vecino_ticket_creado(
+        self,
+        ticket: Ticket,
+        *,
+        resumen_puntos: str | None = None,
+    ) -> dict[str, Any]:
         return self.enviar_mensaje(
             ticket.reporter_phone,
-            mensaje_vecino_ticket_creado(ticket, self.app_base_url),
+            mensaje_vecino_ticket_creado(
+                ticket,
+                self.app_base_url,
+                resumen_puntos=resumen_puntos,
+            ),
         )
 
     def notificar_cuadrilla_despacho(
@@ -168,10 +189,19 @@ class _ServicioWhatsApp:
             mensaje_cuadrilla_despacho(ticket, self.app_base_url),
         )
 
-    def notificar_vecino_cierre(self, ticket: Ticket) -> dict[str, Any]:
+    def notificar_vecino_cierre(
+        self,
+        ticket: Ticket,
+        *,
+        resumen_puntos: str | None = None,
+    ) -> dict[str, Any]:
         return self.enviar_mensaje(
             ticket.reporter_phone,
-            mensaje_vecino_cierre(ticket, self.app_base_url),
+            mensaje_vecino_cierre(
+                ticket,
+                self.app_base_url,
+                resumen_puntos=resumen_puntos,
+            ),
         )
 
     def notificar_vecino_descartado(

@@ -228,9 +228,7 @@ function SeguimientoTicket({ rawId }: { rawId: string }) {
   );
   const whatsappHref = construirUrlWhatsapp();
   const verificacion = estadoVerificacion(ticket);
-  // TODO(#61): quitar la extensión cuando TicketPublico incluya puntos_otorgados.
-  const puntosGanados =
-    (ticket as TicketPublico & { puntos_otorgados?: number | null }).puntos_otorgados ?? 0;
+  const puntosGanados = ticket.puntos_otorgados ?? 0;
   const descripcionLugar =
     ticket.direccion ??
     `Coordenadas ${ticket.lat.toFixed(4)}, ${ticket.lng.toFixed(4)}`;

@@ -45,6 +45,25 @@ export type NivelRiesgo = (typeof NIVELES_RIESGO)[number];
 export const JURISDICCIONES = ["municipal", "electrica"] as const;
 export type Jurisdiccion = (typeof JURISDICCIONES)[number];
 
+/** Códigos de insignia del sistema de gamificación ciudadana (#61). */
+export const INSIGNIAS_CODIGOS = [
+  "primer_reporte",
+  "primer_reporte_critico",
+  "previsor",
+  "podas_logradas",
+] as const;
+export type InsigniaCodigo = (typeof INSIGNIAS_CODIGOS)[number];
+
+/** Tipos de evento del ledger de puntos (#61). */
+export const TIPOS_EVENTO_PUNTOS = [
+  "reporte_aceptado",
+  "bono_riesgo_medio",
+  "bono_riesgo_critico",
+  "co_reporte",
+  "poda_verificada",
+] as const;
+export type TipoEventoPuntos = (typeof TIPOS_EVENTO_PUNTOS)[number];
+
 /** Índices válidos (0 a 2) de los 3 fotogramas más nítidos extraídos del video. */
 export const INDICES_FOTOGRAMA = [0, 1, 2] as const;
 export type IndiceFotograma = (typeof INDICES_FOTOGRAMA)[number];
@@ -161,6 +180,46 @@ export interface TicketPublico {
   updated_at: string;
   /** Última verificación de la foto del después (sin datos personales). */
   verificacion: VerificacionDespeje | null;
+  /** Total de puntos otorgados al vecino por este reporte (null si aún no suma puntos). */
+  puntos_otorgados: number | null;
+}
+
+/** Estado de una insignia en el perfil vecinal (#61). */
+export interface Insignia {
+  codigo: InsigniaCodigo;
+  desbloqueada: boolean;
+  /** Texto de progreso o contexto (ej. "Ráfaga de 60 km/h" o "2 de 3 podas"). */
+  detalle: string | null;
+}
+
+/** Registro del ledger de puntos mostrado en el historial del perfil vecinal (#61). */
+export interface EventoPuntos {
+  ticket_id: number;
+  tipo: TipoEventoPuntos;
+  descripcion: string;
+  puntos: number;
+  /** Fecha-hora ISO 8601 en que se otorgaron los puntos. */
+  created_at: string;
+}
+
+/** Fila pública de `GET /api/vecinos/ranking` (solo alias, sin teléfono, #61). */
+export interface FilaRanking {
+  posicion: number;
+  alias: string;
+  nivel: string;
+  puntos: number;
+}
+
+/** Respuesta de `GET /api/vecinos/perfil/{token}`. Nunca expone el teléfono (#61). */
+export interface PerfilVecino {
+  alias: string;
+  comuna: string | null;
+  puntos: number;
+  nivel: string;
+  siguiente_nivel: string | null;
+  puntos_para_siguiente: number;
+  insignias: Insignia[];
+  historial: EventoPuntos[];
 }
 
 // ---------------------------------------------------------------------------

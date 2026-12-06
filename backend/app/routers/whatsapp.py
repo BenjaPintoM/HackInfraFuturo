@@ -25,6 +25,7 @@ from typing import Any
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, Response, status
 
 from app.config import settings
+from app.services.gamificacion import get_gamificacion_service_opcional
 from app.services.ingesta_whatsapp import Ingesta, MensajeEntrante
 from app.services.reportes import get_reportes_repo
 from app.services.whatsapp import MetaWhatsAppService, mask_phone
@@ -128,7 +129,11 @@ def ya_visto(mensaje_id: str) -> bool:
 def procesar_mensaje(m: MensajeEntrante) -> None:
     """Tarea en segundo plano: une video + ubicación, crea el ticket y lo analiza."""
     try:
-        ingesta = Ingesta(get_reportes_repo(), enviar_whatsapp)
+        ingesta = Ingesta(
+            get_reportes_repo(),
+            enviar_whatsapp,
+            gamificacion=get_gamificacion_service_opcional(),
+        )
     except Exception:
         log.exception("No se pudo iniciar la ingesta (¿faltan credenciales de Supabase?)")
         enviar_whatsapp(m.telefono, "Tuvimos un problema registrando tu reporte 😓. Inténtalo de nuevo en unos minutos.")

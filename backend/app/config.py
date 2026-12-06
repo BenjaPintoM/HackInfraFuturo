@@ -66,9 +66,11 @@ class Settings(BaseSettings):
     jefe_cuadrilla_empresa_id: int = 1
     tool_secret: str = ""
     admin_secret: str = ""
+    gamificacion_secret: str = ""
 
     # Comuna asignada a los tickets que llegan por WhatsApp (demo: 1 = comuna del seed)
     comuna_id_por_defecto: int = 1
+    comuna_nombre_por_defecto: str = ""
 
     # Nominatim (OpenStreetMap)
     nominatim_user_agent: str = "GuardaRed-HackInfraFuturo/0.1"
