@@ -73,6 +73,8 @@ export default function VistaCuadrillaPage() {
   const [enviandoCierre, setEnviandoCierre] = useState(false);
   const [errorCierre, setErrorCierre] = useState<string | null>(null);
   const [mensajeExito, setMensajeExito] = useState<string | null>(null);
+  const [aceptandoOrden, setAceptandoOrden] = useState(false);
+  const [errorAceptar, setErrorAceptar] = useState<string | null>(null);
 
   useEffect(() => {
     let montado = true;
@@ -252,6 +254,62 @@ export default function VistaCuadrillaPage() {
       );
     } finally {
       setEnviandoCierre(false);
+    }
+  };
+
+  const handleAceptarOrden = async (ticketId: number) => {
+    setAceptandoOrden(true);
+    setErrorAceptar(null);
+    try {
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      try {
+        const supabase = getSupabaseClient();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (session?.access_token) {
+          headers.Authorization = `Bearer ${session.access_token}`;
+        }
+      } catch {
+        // Sin sesión configurada; el backend responderá 401/403
+      }
+
+      const res = await fetch(
+        `${API_URL}/api/tickets/${ticketId}/aceptar-orden`,
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ aceptado: true }),
+        }
+      );
+
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        if (res.status === 401 || res.status === 403) {
+          throw new Error(
+            "Inicia sesión como jefe de cuadrilla para aceptar esta orden."
+          );
+        }
+        if (res.status === 409) {
+          throw new Error(
+            "Esta orden ya cambió de estado. Actualiza para ver el estado vigente."
+          );
+        }
+        throw new Error(extraerMensajeError(body, res.status));
+      }
+
+      const ticketActualizado = (await res.json()) as TicketPublicoCuadrilla;
+      setOrdenes((prev) =>
+        prev.map((o) => (o.id === ticketActualizado.id ? ticketActualizado : o))
+      );
+    } catch (err) {
+      setErrorAceptar(
+        err instanceof Error ? err.message : "No se pudo aceptar la orden"
+      );
+    } finally {
+      setAceptandoOrden(false);
     }
   };
 
@@ -457,17 +515,38 @@ export default function VistaCuadrillaPage() {
             </section>
 
             {ordenActiva.estado === "aprobado" && (
-              <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 space-y-1.5">
-                <div className="flex items-center gap-2 text-amber-950">
-                  <Clock className="h-4 w-4 shrink-0 text-amber-700" />
-                  <h3 className="text-sm font-bold">
-                    Esperando confirmación del jefe de cuadrilla
-                  </h3>
+              <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 space-y-3">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2 text-amber-950">
+                    <Clock className="h-4 w-4 shrink-0 text-amber-700" />
+                    <h3 className="text-sm font-bold">
+                      Esperando confirmación del jefe de cuadrilla
+                    </h3>
+                  </div>
+                  <p className="text-xs text-amber-900">
+                    El despacho fue aprobado. Si la llamada de voz no se completó,
+                    el jefe de cuadrilla puede aceptar la orden directamente aquí.
+                  </p>
                 </div>
-                <p className="text-xs text-amber-900">
-                  El despacho fue aprobado y está pendiente de aceptación por voz
-                  antes de habilitar la carga de evidencia posterior.
-                </p>
+
+                {errorAceptar && (
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-riesgo-critico"
+                  >
+                    {errorAceptar}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  disabled={aceptandoOrden}
+                  onClick={() => handleAceptarOrden(ordenActiva.id)}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 text-sm font-semibold text-white transition hover:bg-brand-hover disabled:opacity-50"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  {aceptandoOrden ? "Aceptando orden..." : "Aceptar orden"}
+                </button>
               </section>
             )}
 
