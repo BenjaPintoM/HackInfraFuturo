@@ -57,6 +57,7 @@ function SeguimientoTicketContenido() {
 
   const [ticket, setTicket] = useState<TicketPublico | null>(null);
   const [estadoCarga, setEstadoCarga] = useState<EstadoCarga>("cargando");
+  const [avisoConexion, setAvisoConexion] = useState(false);
   const [reintento, setReintento] = useState(0);
 
   const consultarTicket = useCallback(
@@ -76,15 +77,18 @@ function SeguimientoTicketContenido() {
           return;
         }
         if (!res.ok) {
-          setEstadoCarga("error");
+          setEstadoCarga((prev) => (prev === "ok" ? "ok" : "error"));
+          setAvisoConexion(true);
           return;
         }
         const data = (await res.json()) as TicketPublico;
         setTicket(data);
+        setAvisoConexion(false);
         setEstadoCarga("ok");
       } catch {
         if (!signal?.aborted) {
-          setEstadoCarga("error");
+          setEstadoCarga((prev) => (prev === "ok" ? "ok" : "error"));
+          setAvisoConexion(true);
         }
       }
     },
@@ -93,15 +97,13 @@ function SeguimientoTicketContenido() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    const inicial = setTimeout(() => {
-      void consultarTicket(ctrl.signal);
-    }, 0);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void consultarTicket(ctrl.signal);
     const intervalo = setInterval(() => {
       void consultarTicket(ctrl.signal);
     }, 15_000);
 
     return () => {
-      clearTimeout(inicial);
       ctrl.abort();
       clearInterval(intervalo);
     };
@@ -199,6 +201,25 @@ function SeguimientoTicketContenido() {
       <Navbar />
 
       <main className="mx-auto w-full max-w-2xl flex-1 space-y-5 px-5 py-8">
+        {avisoConexion && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900"
+          >
+            <span>
+              Sin conexión momentánea. Mostrando la última actualización
+              recibida.
+            </span>
+            <button
+              type="button"
+              onClick={() => setReintento((n) => n + 1)}
+              className="font-semibold underline hover:text-amber-950"
+            >
+              Reintentar
+            </button>
+          </div>
+        )}
+
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
