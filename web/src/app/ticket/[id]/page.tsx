@@ -16,9 +16,12 @@ import {
   Download,
   FileText,
   Star,
+  QrCode,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Button, RiskBadge, clasesBoton } from "@/components/ui";
+import { ComparadorAntesDespues } from "@/components/ComparadorAntesDespues";
+import { ModalQrTicket } from "@/components/ModalQrTicket";
 import {
   PASOS_SEGUIMIENTO,
   ETIQUETA_ESTADO,
@@ -95,6 +98,7 @@ function SeguimientoTicket({ rawId }: { rawId: string }) {
   const ticketId = Number(rawId);
   const [otroTicketId, setOtroTicketId] = useState("");
   const [fotoError, setFotoError] = useState(false);
+  const [mostrarQrModal, setMostrarQrModal] = useState(false);
 
   const [ticket, setTicket] = useState<TicketPublico | null>(null);
   const [estadoCarga, setEstadoCarga] = useState<EstadoCarga>("cargando");
@@ -269,9 +273,20 @@ function SeguimientoTicket({ rawId }: { rawId: string }) {
               </h1>
             </div>
 
-            {ticket.riesgo && !esDescartado && (
-              <RiskBadge nivel={ticket.riesgo} className="px-3 py-1 text-xs" />
-            )}
+            <div className="flex items-center gap-2">
+              {ticket.riesgo && !esDescartado && (
+                <RiskBadge nivel={ticket.riesgo} className="px-3 py-1 text-xs" />
+              )}
+              <button
+                type="button"
+                onClick={() => setMostrarQrModal(true)}
+                aria-label={`Mostrar código QR del ticket #${ticket.id}`}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line-strong bg-white px-3 text-xs font-semibold text-slate-800 transition hover:bg-slate-50"
+              >
+                <QrCode className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                QR
+              </button>
+            </div>
           </div>
 
           <div
@@ -339,6 +354,109 @@ function SeguimientoTicket({ rawId }: { rawId: string }) {
           </form>
           </div>
         </section>
+
+        {(ticket.foto_antes_url || ticket.foto_despues_url) && (
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs space-y-4">
+            <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+              <Camera className="h-4 w-4 text-brand" aria-hidden="true" />
+              Evidencia fotográfica
+            </h2>
+
+            {ticket.foto_antes_url && ticket.foto_despues_url ? (
+              <ComparadorAntesDespues
+                key={ticket.id}
+                ticketId={ticket.id}
+                fotoAntesUrl={ticket.foto_antes_url}
+                fotoDespuesUrl={ticket.foto_despues_url}
+                estadoVerificacion={verificacion}
+                confianzaVerificacion={ticket.verificacion?.confianza ?? null}
+                alturaClase="h-64 sm:h-80"
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {ticket.foto_antes_url && (
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <span className="text-xs font-semibold text-slate-600">
+                      Antes de la poda
+                    </span>
+                    <div className="flex h-48 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                      {!fotoError ? (
+                        <>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={ticket.foto_antes_url}
+                            alt={`Fotografía inicial del reporte #${ticket.id} antes de la intervención`}
+                            className="h-full w-full object-cover"
+                            onError={() => setFotoError(true)}
+                          />
+                        </>
+                      ) : (
+                        <p className="px-3 text-center text-xs text-slate-600">
+                          Imagen de evidencia no disponible.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {ticket.foto_despues_url && (
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <span
+                      className={`text-xs font-semibold ${
+                        verificacion === "verificada"
+                          ? "text-emerald-800"
+                          : verificacion === "rechazada"
+                            ? "text-amber-800"
+                            : "text-slate-700"
+                      }`}
+                    >
+                      Después de la poda
+                      {verificacion === "en_verificacion" && " · en verificación"}
+                      {verificacion === "rechazada" && " · no confirmó el despeje"}
+                      {verificacion === "verificada" && " · verificado"}
+                    </span>
+                    <div className="h-48 overflow-hidden rounded-xl border border-emerald-200 bg-slate-100">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={ticket.foto_despues_url}
+                        alt={`Fotografía posterior del reporte #${ticket.id} tras la poda`}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+
+        {ticket.estado === "cerrado" && ticket.oficio_url && (
+          <section className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 shadow-2xs space-y-3">
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                <FileText className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-sm font-bold text-emerald-950">
+                  Oficio de respaldo disponible
+                </h2>
+                <p className="text-sm text-emerald-800">
+                  El despeje fue verificado y documentado oficialmente. Puedes
+                  descargar el informe sin datos personales.
+                </p>
+              </div>
+            </div>
+            <a
+              href={ticket.oficio_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 sm:w-auto"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Descargar oficio (PDF)
+            </a>
+          </section>
+        )}
 
         {esDescartado ? (
           <section className="rounded-2xl border border-amber-200 bg-amber-50 p-6 space-y-4">
@@ -476,102 +594,17 @@ function SeguimientoTicket({ rawId }: { rawId: string }) {
           </section>
         )}
 
-        {ticket.estado === "cerrado" && ticket.oficio_url && (
-          <section className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 shadow-2xs space-y-3">
-            <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
-                <FileText className="h-4 w-4" aria-hidden="true" />
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-sm font-bold text-emerald-950">
-                  Oficio de respaldo disponible
-                </h2>
-                <p className="text-sm text-emerald-800">
-                  El despeje fue verificado y documentado oficialmente. Puedes
-                  descargar el informe sin datos personales.
-                </p>
-              </div>
-            </div>
-            <a
-              href={ticket.oficio_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 sm:w-auto"
-            >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              Descargar oficio (PDF)
-            </a>
-          </section>
-        )}
-
-        {(ticket.foto_antes_url || ticket.foto_despues_url) && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs space-y-4">
-            <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
-              <Camera className="h-4 w-4 text-brand" aria-hidden="true" />
-              Evidencia fotográfica
-            </h2>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {ticket.foto_antes_url && (
-                <div className="space-y-1.5">
-                  <span className="text-xs font-semibold text-slate-600">
-                    Antes de la poda
-                  </span>
-                  <div className="flex h-44 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-                    {!fotoError ? (
-                      <>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={ticket.foto_antes_url}
-                          alt={`Fotografía inicial del reporte #${ticket.id} antes de la intervención`}
-                          className="h-full w-full object-cover"
-                          onError={() => setFotoError(true)}
-                        />
-                      </>
-                    ) : (
-                      <p className="px-3 text-center text-xs text-slate-600">
-                        Imagen de evidencia no disponible.
-                      </p>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {ticket.foto_despues_url && (
-                <div className="space-y-1.5">
-                  <span
-                    className={`text-xs font-semibold ${
-                      verificacion === "verificada"
-                        ? "text-emerald-800"
-                        : verificacion === "rechazada"
-                          ? "text-amber-800"
-                          : "text-slate-700"
-                    }`}
-                  >
-                    Después de la poda
-                    {verificacion === "en_verificacion" && " · en verificación"}
-                    {verificacion === "rechazada" && " · no confirmó el despeje"}
-                    {verificacion === "verificada" && " · verificado"}
-                  </span>
-                  <div className="h-44 overflow-hidden rounded-xl border border-emerald-200 bg-slate-100">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={ticket.foto_despues_url}
-                      alt={`Fotografía posterior del reporte #${ticket.id} tras la poda`}
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          </section>
-        )}
-
         <p className="text-center text-xs text-slate-600">
           Privacidad protegida: esta página nunca muestra tu número de teléfono
           ni datos personales.
         </p>
       </main>
+
+      <ModalQrTicket
+        abierto={mostrarQrModal}
+        onCerrar={() => setMostrarQrModal(false)}
+        ticket={ticket}
+      />
     </div>
   );
 }

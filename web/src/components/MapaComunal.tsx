@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef } from "react";
-import { TileLayer, Marker, Tooltip, useMap } from "react-leaflet";
+import { TileLayer, Marker, Tooltip, Circle, useMap } from "react-leaflet";
 import L from "leaflet";
 import { MapaLeaflet } from "@/components/MapaLeaflet";
 import {
@@ -16,6 +16,10 @@ import {
   htmlPin,
   prefiereMenosMovimiento,
 } from "@/lib/mapa";
+import {
+  formatearDecimalCl,
+  type EvaluacionTemporal,
+} from "@/lib/simulador";
 import { ETIQUETA_RIESGO } from "@/components/ui";
 
 const RING_RIESGO: Record<NivelRiesgo | "pendiente", string> = {
@@ -27,18 +31,43 @@ const RING_RIESGO: Record<NivelRiesgo | "pendiente", string> = {
 
 const ICONOS_CACHE = new Map<string, L.DivIcon>();
 
-function obtenerIconoRiesgo(nivel: NivelRiesgo | null, seleccionado: boolean): L.DivIcon {
-  const clave = `${nivel ?? "pendiente"}-${seleccionado ? "sel" : "std"}`;
+function obtenerIconoRiesgo(
+  nivel: NivelRiesgo | null,
+  seleccionado: boolean,
+  opciones?: { pulso?: boolean; protegido?: boolean }
+): L.DivIcon {
+  const pulso = Boolean(opciones?.pulso);
+  const protegido = Boolean(opciones?.protegido);
+  const clave = `${nivel ?? "pendiente"}-${seleccionado ? "sel" : "std"}-${pulso ? "p" : "n"}-${protegido ? "ok" : "no"}`;
   const existente = ICONOS_CACHE.get(clave);
   if (existente) return existente;
 
+  if (protegido) {
+    const size = seleccionado ? 24 : 20;
+    const anillo = seleccionado
+      ? "box-shadow: 0 0 0 1px rgba(15,23,42,0.55), 0 0 0 6px rgba(5,150,105,0.28);"
+      : "box-shadow: 0 0 0 1px rgba(15,23,42,0.55), 0 2px 6px rgba(5,150,105,0.4);";
+    const icono = L.divIcon({
+      className: "custom-pin",
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size / 2],
+      html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background-color:#059669;border:2.5px solid #ffffff;display:flex;align-items:center;justify-content:center;${anillo}"><svg width="${size - 9}" height="${size - 9}" viewBox="0 0 16 16" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg></div>`,
+    });
+    ICONOS_CACHE.set(clave, icono);
+    return icono;
+  }
+
   const color = nivel ? COLOR_RIESGO[nivel] : "var(--color-riesgo-pendiente)";
-  const size = seleccionado ? 20 : 14;
+  const size = seleccionado ? 20 : pulso ? 17 : 14;
+  const htmlBase = pulso
+    ? `<div class="guardared-pin-pulse" style="width:${size}px;height:${size}px;border-radius:9999px;background-color:${color};border:2.5px solid #ffffff;"></div>`
+    : htmlPin(color, size, seleccionado ? RING_RIESGO[nivel ?? "pendiente"] : null);
+
   const icono = L.divIcon({
     className: "custom-pin",
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
-    html: htmlPin(color, size, seleccionado ? RING_RIESGO[nivel ?? "pendiente"] : null),
+    html: htmlBase,
   });
   ICONOS_CACHE.set(clave, icono);
   return icono;
@@ -125,6 +154,9 @@ interface MapaComunalProps {
   enfoque: { id: number; n: number } | null;
   /** Se incrementa para volver a encuadrar todos los tickets. */
   verTodos: number;
+  /** Cuando está activo el Simulador de Temporal, actualiza colores y zonas de impacto. */
+  simulacionActiva?: boolean;
+  evaluaciones?: Map<number, EvaluacionTemporal>;
 }
 
 export default function MapaComunal({
@@ -133,6 +165,8 @@ export default function MapaComunal({
   onSelectTicket,
   enfoque,
   verTodos,
+  simulacionActiva = false,
+  evaluaciones,
 }: MapaComunalProps) {
   const posiciones = useMemo(() => posicionesSinSuperponer(tickets), [tickets]);
   const puntos = useMemo(() => [...posiciones.values()], [posiciones]);
@@ -168,24 +202,90 @@ export default function MapaComunal({
       <AjustarATodos puntos={puntos} version={verTodos} />
       <EnfocarTicket objetivo={objetivo} />
 
+      {simulacionActiva &&
+        tickets.map((t) => {
+          const ev = evaluaciones?.get(t.id);
+          if (!ev) return null;
+          const pos = posiciones.get(t.id) ?? [t.lat, t.lng];
+          if (ev.criticoActivo) {
+            return (
+              <Circle
+                key={`zona-crit-${t.id}`}
+                center={pos}
+                radius={ev.nuevoCritico ? 300 : 240}
+                interactive={false}
+                pathOptions={{
+                  color: "#dc2626",
+                  fillColor: "#dc2626",
+                  fillOpacity: ev.nuevoCritico ? 0.18 : 0.12,
+                  weight: ev.nuevoCritico ? 2 : 1.2,
+                  dashArray: ev.nuevoCritico ? "5 5" : undefined,
+                }}
+              />
+            );
+          }
+          if (ev.protegidoPorPoda) {
+            return (
+              <Circle
+                key={`zona-ok-${t.id}`}
+                center={pos}
+                radius={200}
+                interactive={false}
+                pathOptions={{
+                  color: "#059669",
+                  fillColor: "#059669",
+                  fillOpacity: 0.13,
+                  weight: 1.5,
+                }}
+              />
+            );
+          }
+          return null;
+        })}
+
       {tickets.map((t) => {
         const seleccionado = ticketActivo?.id === t.id;
+        const ev = simulacionActiva ? evaluaciones?.get(t.id) : undefined;
+        const nivelMostrado: NivelRiesgo | null =
+          simulacionActiva && ev ? ev.nivelSimulado : t.riesgo;
+        const protegido = Boolean(simulacionActiva && ev?.protegidoPorPoda);
+        const pulso = Boolean(simulacionActiva && ev?.criticoActivo);
+
+        const sufijoSimulacion = protegido
+          ? " · Protegido por poda previa"
+          : simulacionActiva && ev?.nuevoCritico && ev.indiceSimulado !== null
+            ? ` · Sube a Crítico (${formatearDecimalCl(ev.indiceSimulado)})`
+            : simulacionActiva && ev?.escalo && nivelMostrado
+              ? ` · Sube a ${ETIQUETA_RIESGO[nivelMostrado]}`
+              : "";
+
         const etiqueta = `Ticket #${t.id} · ${
-          t.riesgo ? ETIQUETA_RIESGO[t.riesgo] : "Sin evaluar"
+          protegido
+            ? "Protegido"
+            : nivelMostrado
+              ? ETIQUETA_RIESGO[nivelMostrado]
+              : "Sin evaluar"
         } · ${ETIQUETA_ESTADO[t.estado]}`;
+
         return (
           <Marker
             key={t.id}
             position={posiciones.get(t.id) ?? [t.lat, t.lng]}
             title={etiqueta}
             alt={etiqueta}
-            icon={obtenerIconoRiesgo(t.riesgo, seleccionado)}
-            zIndexOffset={seleccionado ? 1000 : 0}
+            icon={obtenerIconoRiesgo(nivelMostrado, seleccionado, {
+              pulso,
+              protegido,
+            })}
+            zIndexOffset={
+              seleccionado ? 1000 : pulso ? 600 : protegido ? 400 : 0
+            }
             eventHandlers={{ click: () => onSelectTicket(t) }}
             keyboard
           >
             <Tooltip direction="top" offset={[0, -10]}>
               #{t.id} · {t.direccion ?? ETIQUETA_ESTADO[t.estado]}
+              {sufijoSimulacion}
             </Tooltip>
           </Marker>
         );

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -8,21 +8,37 @@ import {
   LayoutGrid,
   FileText,
   Shield,
+  ShieldCheck,
   Download,
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
   Clock,
   Wind,
+  CloudLightning,
   ScanSearch,
   LogOut,
   RefreshCw,
   PhoneCall,
   Maximize2,
   ChevronRight,
+  QrCode,
+  ArrowUpRight,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 import LlamadaAgenteButton from "@/components/LlamadaAgenteButton";
+import { SimuladorTemporalBar } from "@/components/SimuladorTemporalBar";
+import { ComparadorAntesDespues } from "@/components/ComparadorAntesDespues";
+import { ModalQrTicket } from "@/components/ModalQrTicket";
+import {
+  ESCENARIO_AGO2024,
+  ESCENARIO_REAL,
+  evaluarTicketEnTemporal,
+  formatearDecimalCl,
+  resumirSimulacion,
+  type EscenarioTemporal,
+  type EvaluacionTemporal,
+} from "@/lib/simulador";
 import {
   PASOS_SEGUIMIENTO,
   ETIQUETA_ESTADO,
@@ -210,6 +226,19 @@ export default function DashboardComunalPage() {
     tipo: "ok" | "error";
     texto: string;
   } | null>(null);
+  const [escenarioTemporal, setEscenarioTemporal] =
+    useState<EscenarioTemporal>(ESCENARIO_REAL);
+  const [mostrarQrModal, setMostrarQrModal] = useState(false);
+  const mapaCardRef = useRef<HTMLDivElement | null>(null);
+
+  const toggleTemporalRapido = () => {
+    if (escenarioTemporal.activo) {
+      setEscenarioTemporal(ESCENARIO_REAL);
+      return;
+    }
+    setEscenarioTemporal(ESCENARIO_AGO2024);
+    mapaCardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
 
   const seleccionar = (t: Ticket, enfocar: boolean) => {
     setErrorAprobar(null);
@@ -510,10 +539,64 @@ export default function DashboardComunalPage() {
     }
   };
 
-  const ticketsOrdenados = useMemo(
-    () => [...tickets].sort(compararUrgencia),
-    [tickets]
+  const evaluacionesTemporales = useMemo(() => {
+    const mapa = new Map<number, EvaluacionTemporal>();
+    for (const t of tickets) {
+      mapa.set(t.id, evaluarTicketEnTemporal(t, escenarioTemporal));
+    }
+    return mapa;
+  }, [tickets, escenarioTemporal]);
+
+  const resumenSimulacion = useMemo(
+    () => resumirSimulacion(tickets, evaluacionesTemporales, escenarioTemporal),
+    [tickets, evaluacionesTemporales, escenarioTemporal]
   );
+
+  const ticketsOrdenados = useMemo(() => {
+    if (!escenarioTemporal.activo) {
+      return [...tickets].sort(compararUrgencia);
+    }
+    return [...tickets].sort((a, b) => {
+      const e = ORDEN_ESTADO[a.estado] - ORDEN_ESTADO[b.estado];
+      if (e !== 0) return e;
+      const raVal = evaluacionesTemporales.get(a.id)?.nivelSimulado ?? a.riesgo;
+      const rbVal = evaluacionesTemporales.get(b.id)?.nivelSimulado ?? b.riesgo;
+      const ra = raVal ? ORDEN_RIESGO[raVal] : 3;
+      const rb = rbVal ? ORDEN_RIESGO[rbVal] : 3;
+      if (ra !== rb) return ra - rb;
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+  }, [tickets, escenarioTemporal.activo, evaluacionesTemporales]);
+
+  const ticketNuevoCriticoDemo = useMemo(() => {
+    const nuevo = ticketsOrdenados.find(
+      (t) => evaluacionesTemporales.get(t.id)?.nuevoCritico
+    );
+    if (nuevo) return nuevo;
+    return (
+      ticketsOrdenados.find(
+        (t) => evaluacionesTemporales.get(t.id)?.criticoActivo
+      ) ?? null
+    );
+  }, [ticketsOrdenados, evaluacionesTemporales]);
+
+  const ticketProtegidoDemo = useMemo(() => {
+    const protegidos = ticketsOrdenados.filter(
+      (t) => evaluacionesTemporales.get(t.id)?.protegidoPorPoda
+    );
+    const candidatos =
+      protegidos.length > 0
+        ? protegidos
+        : ticketsOrdenados.filter((t) => t.estado === "cerrado");
+    return (
+      candidatos.find(
+        (t) => t.foto_antes_url && t.foto_despues_url && t.oficio_url
+      ) ??
+      candidatos.find((t) => t.foto_antes_url && t.foto_despues_url) ??
+      candidatos[0] ??
+      null
+    );
+  }, [ticketsOrdenados, evaluacionesTemporales]);
 
   const kpis = useMemo(
     () => ({
@@ -589,6 +672,9 @@ export default function DashboardComunalPage() {
     : -1;
 
   const verifDestacado = ticketDestacado ? estadoVerificacion(ticketDestacado) : null;
+  const evDestacado = ticketDestacado
+    ? evaluacionesTemporales.get(ticketDestacado.id) ?? null
+    : null;
 
   if (!autorizado && !errorCarga && !modoDemoFallback) {
     return <PantallaCargando texto="Verificando sesión municipal…" />;
@@ -626,13 +712,23 @@ export default function DashboardComunalPage() {
               Vista comunal
             </span>
             {ticketDestacado && (
-              <Link
-                href={`/ticket/${ticketDestacado.id}`}
-                className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-slate-300 transition hover:bg-slate-800 hover:text-white"
-              >
-                <FileText className="h-4 w-4" aria-hidden="true" />
-                Página pública del #{ticketDestacado.id}
-              </Link>
+              <>
+                <Link
+                  href={`/ticket/${ticketDestacado.id}`}
+                  className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                >
+                  <FileText className="h-4 w-4" aria-hidden="true" />
+                  Página pública del #{ticketDestacado.id}
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setMostrarQrModal(true)}
+                  className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                >
+                  <QrCode className="h-4 w-4 text-lima" aria-hidden="true" />
+                  QR en vivo del #{ticketDestacado.id}
+                </button>
+              </>
             )}
           </nav>
 
@@ -672,12 +768,29 @@ export default function DashboardComunalPage() {
                 Reportes de ramas en riesgo en tu comuna. Nada se despacha sin tu aprobación.
               </p>
             </div>
-            <span
-              role="status"
-              className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${badgeHeader.clase}`}
-            >
-              {badgeHeader.texto}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={escenarioTemporal.activo}
+                onClick={toggleTemporalRapido}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-semibold transition ${
+                  escenarioTemporal.activo
+                    ? "border-red-600 bg-riesgo-critico text-white shadow-xs hover:bg-red-700"
+                    : "border-navy bg-navy text-white shadow-xs hover:bg-slate-800"
+                }`}
+              >
+                <CloudLightning className="h-3.5 w-3.5" aria-hidden="true" />
+                {escenarioTemporal.activo
+                  ? `Temporal ${escenarioTemporal.rafagaKmh} km/h · Salir`
+                  : "Simular temporal"}
+              </button>
+              <span
+                role="status"
+                className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${badgeHeader.clase}`}
+              >
+                {badgeHeader.texto}
+              </span>
+            </div>
           </header>
 
           {errorCarga && (
@@ -731,10 +844,18 @@ export default function DashboardComunalPage() {
           <section className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
             <div className="flex flex-col gap-4 xl:col-span-7">
               <Card as="section" aria-labelledby="titulo-lista" className="p-0">
-                <div className="flex items-center justify-between px-5 pt-4 pb-2">
-                  <h2 id="titulo-lista" className="text-sm font-bold text-slate-900">
-                    Tickets por urgencia
-                  </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4 pb-2">
+                  <div className="flex items-center gap-2">
+                    <h2 id="titulo-lista" className="text-sm font-bold text-slate-900">
+                      Tickets por urgencia
+                    </h2>
+                    {escenarioTemporal.activo && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-2xs font-bold text-red-800">
+                        <CloudLightning className="h-3 w-3" aria-hidden="true" />
+                        Temporal {escenarioTemporal.rafagaKmh} km/h
+                      </span>
+                    )}
+                  </div>
                   <span className="text-xs text-slate-600">{tickets.length} en total</span>
                 </div>
                 {cargando ? (
@@ -751,6 +872,11 @@ export default function DashboardComunalPage() {
                       const activo = ticketDestacado?.id === t.id;
                       const espera = t.estado === "analizado";
                       const terminado = t.estado === "cerrado" || t.estado === "descartado";
+                      const ev = escenarioTemporal.activo
+                        ? evaluacionesTemporales.get(t.id)
+                        : undefined;
+                      const nivelLista =
+                        escenarioTemporal.activo && ev ? ev.nivelSimulado : t.riesgo;
                       return (
                         <li key={t.id}>
                           <button
@@ -765,17 +891,46 @@ export default function DashboardComunalPage() {
                                   : "hover:bg-slate-50"
                             }`}
                           >
-                            <RiskBadge nivel={t.riesgo} className="w-28 justify-center" />
+                            {escenarioTemporal.activo && ev?.protegidoPorPoda ? (
+                              <span className="inline-flex w-28 items-center justify-center gap-1 rounded-full bg-emerald-700 px-2.5 py-0.5 text-xs font-semibold text-white">
+                                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                                Protegido
+                              </span>
+                            ) : (
+                              <RiskBadge nivel={nivelLista} className="w-28 justify-center" />
+                            )}
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-semibold text-slate-900">
-                                #{t.id} · {t.direccion ?? `${t.lat.toFixed(4)}, ${t.lng.toFixed(4)}`}
+                              <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                                <span className="truncate">
+                                  #{t.id} · {t.direccion ?? `${t.lat.toFixed(4)}, ${t.lng.toFixed(4)}`}
+                                </span>
+                                {escenarioTemporal.activo && ev?.nuevoCritico && (
+                                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-red-100 px-2 py-0.5 text-2xs font-bold text-red-800">
+                                    <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                                    Sube a crítico
+                                  </span>
+                                )}
+                                {escenarioTemporal.activo &&
+                                  ev?.escalo &&
+                                  !ev.nuevoCritico && (
+                                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-2xs font-bold text-amber-900">
+                                      <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                                      Escala
+                                    </span>
+                                  )}
                               </span>
                               <span
                                 className={`block text-xs ${
-                                  espera ? "font-semibold text-brand" : "text-slate-600"
+                                  escenarioTemporal.activo && ev?.protegidoPorPoda
+                                    ? "font-semibold text-emerald-700"
+                                    : espera
+                                      ? "font-semibold text-brand"
+                                      : "text-slate-600"
                                 }`}
                               >
-                                {etiquetaSituacion(t)}
+                                {escenarioTemporal.activo && ev?.protegidoPorPoda
+                                  ? "Corte evitado · podado antes del temporal"
+                                  : etiquetaSituacion(t)}
                               </span>
                             </span>
                             <ChevronRight
@@ -790,8 +945,9 @@ export default function DashboardComunalPage() {
                 )}
               </Card>
 
-              <Card as="section" aria-labelledby="titulo-mapa">
-                <div className="mb-3 flex items-start justify-between gap-2">
+              <div ref={mapaCardRef}>
+              <Card as="section" aria-labelledby="titulo-mapa" className="space-y-3">
+                <div className="flex items-start justify-between gap-2">
                   <div>
                     <h2 id="titulo-mapa" className="text-sm font-bold text-slate-900">
                       Mapa comunal
@@ -810,6 +966,22 @@ export default function DashboardComunalPage() {
                   </Button>
                 </div>
 
+                <SimuladorTemporalBar
+                  escenario={escenarioTemporal}
+                  resumen={resumenSimulacion}
+                  onChange={setEscenarioTemporal}
+                  onFocoNuevoCritico={
+                    ticketNuevoCriticoDemo
+                      ? () => seleccionar(ticketNuevoCriticoDemo, true)
+                      : undefined
+                  }
+                  onFocoProtegido={
+                    ticketProtegidoDemo
+                      ? () => seleccionar(ticketProtegidoDemo, true)
+                      : undefined
+                  }
+                />
+
                 <div className="relative h-72 w-full overflow-hidden rounded-xl border border-slate-200 sm:h-[420px]">
                   <MapaComunal
                     tickets={tickets}
@@ -817,10 +989,25 @@ export default function DashboardComunalPage() {
                     onSelectTicket={(t) => seleccionar(t, false)}
                     enfoque={enfoque}
                     verTodos={verTodos}
+                    simulacionActiva={escenarioTemporal.activo}
+                    evaluaciones={evaluacionesTemporales}
                   />
+                  {escenarioTemporal.activo && (
+                    <div
+                      aria-live="polite"
+                      className="pointer-events-none absolute top-3 right-3 z-[400] inline-flex items-center gap-1.5 rounded-full bg-navy/90 px-3 py-1 text-2xs font-bold tracking-wide text-white shadow-md ring-1 ring-red-400/50 backdrop-blur-xs"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="h-2 w-2 rounded-full bg-red-400"
+                      />
+                      SIMULACIÓN · {escenarioTemporal.rafagaKmh} km/h ·{" "}
+                      {escenarioTemporal.lluviaMm} mm
+                    </div>
+                  )}
                 </div>
 
-                <ul aria-label="Leyenda" className="mt-3 flex flex-wrap items-center gap-4 text-xs text-slate-600">
+                <ul aria-label="Leyenda" className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
                   {[
                     ["bg-riesgo-critico", "Crítico"],
                     ["bg-riesgo-medio", "Medio"],
@@ -832,8 +1019,20 @@ export default function DashboardComunalPage() {
                       {texto}
                     </li>
                   ))}
+                  {escenarioTemporal.activo && (
+                    <li className="flex items-center gap-1.5 font-semibold text-emerald-800">
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-600 text-[9px] font-bold text-white ring-1 ring-emerald-900/30"
+                      >
+                        ✓
+                      </span>
+                      Protegido por poda previa
+                    </li>
+                  )}
                 </ul>
               </Card>
+              </div>
             </div>
 
             <div className="flex flex-col gap-4 xl:col-span-5">
@@ -844,11 +1043,65 @@ export default function DashboardComunalPage() {
                       ? `Ticket #${ticketDestacado.id} · ${etiquetaSituacion(ticketDestacado)}`
                       : "Sin ticket seleccionado"}
                   </h2>
-                  {ticketDestacado && <RiskBadge nivel={ticketDestacado.riesgo} />}
+                  {ticketDestacado &&
+                    (escenarioTemporal.activo && evDestacado?.protegidoPorPoda ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-700 px-2.5 py-0.5 text-xs font-semibold text-white">
+                        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                        Protegido
+                      </span>
+                    ) : (
+                      <RiskBadge
+                        nivel={
+                          escenarioTemporal.activo && evDestacado
+                            ? evDestacado.nivelSimulado
+                            : ticketDestacado.riesgo
+                        }
+                      />
+                    ))}
                 </div>
 
                 {ticketDestacado ? (
                   <>
+                    {escenarioTemporal.activo && evDestacado?.protegidoPorPoda && (
+                      <p
+                        role="status"
+                        className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-900"
+                      >
+                        <ShieldCheck
+                          className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          <strong className="font-bold">Corte evitado ante este temporal:</strong>{" "}
+                          con {escenarioTemporal.rafagaKmh} km/h habría alcanzado índice{" "}
+                          {evDestacado.indiceSimulado !== null
+                            ? formatearDecimalCl(evDestacado.indiceSimulado)
+                            : "crítico"}
+                          , pero ya fue podado y verificado.
+                        </span>
+                      </p>
+                    )}
+
+                    {escenarioTemporal.activo && evDestacado?.nuevoCritico && (
+                      <p
+                        role="status"
+                        className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-900"
+                      >
+                        <AlertTriangle
+                          className="mt-0.5 h-4 w-4 shrink-0 text-riesgo-critico"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          <strong className="font-bold">Escala a crítico en este temporal:</strong>{" "}
+                          índice pasa a{" "}
+                          {evDestacado.indiceSimulado !== null
+                            ? formatearDecimalCl(evDestacado.indiceSimulado)
+                            : "≥ 1,00"}{" "}
+                          (×{formatearDecimalCl(resumenSimulacion.multiplicador)} con{" "}
+                          {escenarioTemporal.rafagaKmh} km/h).
+                        </span>
+                      </p>
+                    )}
                     {errorAprobar && (
                       <p
                         role="alert"
@@ -914,33 +1167,54 @@ export default function DashboardComunalPage() {
                         </p>
                       )}
 
-                    {(ticketDestacado.foto_antes_url || ticketDestacado.foto_despues_url) && (
-                      <div className="grid grid-cols-2 gap-2">
-                        {ticketDestacado.foto_antes_url && (
-                          <figure className={ticketDestacado.foto_despues_url ? "" : "col-span-2"}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={ticketDestacado.foto_antes_url}
-                              alt={`Foto del reporte #${ticketDestacado.id}, antes de la poda`}
-                              className="h-36 w-full rounded-xl border border-slate-200 bg-slate-100 object-cover"
-                            />
-                            <figcaption className="mt-1 text-xs text-slate-600">Antes</figcaption>
-                          </figure>
-                        )}
-                        {ticketDestacado.foto_despues_url && (
-                          <figure>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={ticketDestacado.foto_despues_url}
-                              alt={`Foto del ticket #${ticketDestacado.id} después de la poda`}
-                              className="h-36 w-full rounded-xl border border-slate-200 bg-slate-100 object-cover"
-                            />
-                            <figcaption className="mt-1 text-xs text-slate-600">
-                              Después {verifDestacado === "verificada" ? "· verificada" : "· en revisión"}
-                            </figcaption>
-                          </figure>
-                        )}
-                      </div>
+                    {ticketDestacado.foto_antes_url &&
+                    ticketDestacado.foto_despues_url ? (
+                      <ComparadorAntesDespues
+                        key={ticketDestacado.id}
+                        ticketId={ticketDestacado.id}
+                        fotoAntesUrl={ticketDestacado.foto_antes_url}
+                        fotoDespuesUrl={ticketDestacado.foto_despues_url}
+                        estadoVerificacion={verifDestacado}
+                        confianzaVerificacion={
+                          ticketDestacado.verificacion?.confianza ?? null
+                        }
+                        alturaClase="h-52 sm:h-60"
+                      />
+                    ) : (
+                      (ticketDestacado.foto_antes_url ||
+                        ticketDestacado.foto_despues_url) && (
+                        <div className="grid grid-cols-2 gap-2">
+                          {ticketDestacado.foto_antes_url && (
+                            <figure className="col-span-2">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={ticketDestacado.foto_antes_url}
+                                alt={`Foto del reporte #${ticketDestacado.id}, antes de la poda`}
+                                className="h-40 w-full rounded-xl border border-slate-200 bg-slate-100 object-cover"
+                              />
+                              <figcaption className="mt-1 text-xs text-slate-600">
+                                Antes
+                              </figcaption>
+                            </figure>
+                          )}
+                          {ticketDestacado.foto_despues_url && (
+                            <figure className="col-span-2">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={ticketDestacado.foto_despues_url}
+                                alt={`Foto del ticket #${ticketDestacado.id} después de la poda`}
+                                className="h-40 w-full rounded-xl border border-slate-200 bg-slate-100 object-cover"
+                              />
+                              <figcaption className="mt-1 text-xs text-slate-600">
+                                Después{" "}
+                                {verifDestacado === "verificada"
+                                  ? "· verificada"
+                                  : "· en revisión"}
+                              </figcaption>
+                            </figure>
+                          )}
+                        </div>
+                      )
                     )}
 
                     <p className="text-sm text-slate-700">
@@ -993,17 +1267,33 @@ export default function DashboardComunalPage() {
                       </p>
                     )}
 
-                    {ticketDestacado.oficio_url && (
-                      <a
-                        href={ticketDestacado.oficio_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={clasesBoton("secondary", "w-full")}
+                    <div
+                      className={
+                        ticketDestacado.oficio_url
+                          ? "grid grid-cols-1 gap-2 sm:grid-cols-2"
+                          : ""
+                      }
+                    >
+                      {ticketDestacado.oficio_url && (
+                        <a
+                          href={ticketDestacado.oficio_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={clasesBoton("secondary", "w-full")}
+                        >
+                          <Download className="h-4 w-4" aria-hidden="true" />
+                          Oficio (PDF)
+                        </a>
+                      )}
+                      <Button
+                        variant="secondary"
+                        className="w-full"
+                        onClick={() => setMostrarQrModal(true)}
                       >
-                        <Download className="h-4 w-4" aria-hidden="true" />
-                        Descargar oficio (PDF)
-                      </a>
-                    )}
+                        <QrCode className="h-4 w-4 text-brand" aria-hidden="true" />
+                        QR en vivo
+                      </Button>
+                    </div>
 
                     {(ticketDestacado.estado === "aprobado" ||
                       llamadaActivaTicketId === ticketDestacado.id) && (
@@ -1127,6 +1417,14 @@ export default function DashboardComunalPage() {
           </footer>
         </main>
       </div>
+
+      {ticketDestacado && (
+        <ModalQrTicket
+          abierto={mostrarQrModal}
+          onCerrar={() => setMostrarQrModal(false)}
+          ticket={ticketDestacado}
+        />
+      )}
     </div>
   );
 }
