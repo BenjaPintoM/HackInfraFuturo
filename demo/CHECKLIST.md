@@ -40,7 +40,7 @@ Lo hace quien tenga `gcloud` con acceso al proyecto y el `.env` del repo, hoy Se
   - Link de `jefe`: en el teléfono de C. Debe abrir `/cuadrilla`.
 - [ ] **1.8 Micrófono y sonido.** En el dashboard, el navegador debe tener permiso de micrófono para `guardared.vercel.app`, y los parlantes deben oírse en la mesa.
 - [ ] **1.9 Presentación y respaldo.**
-  - Google Slides con **link público**.
+  - Google Slides con **link público**: [GuardaRed · Pitch](https://docs.google.com/presentation/d/1BFyYGuAZBaPHd8qOiXOw-WItal3dLzcinJStOYVKkoY/edit?usp=drivesdk) (lista).
   - Grabación del flujo completo descargada en el computador, por si falla internet.
 - [ ] **1.10 Ensayo completo con cronómetro** (§3). Al terminar, repite 1.3.
 
@@ -52,26 +52,28 @@ Lo hace quien tenga `gcloud` con acceso al proyecto y el `.env` del repo, hoy Se
 ## 2. Antes de cada juez (30 s)
 
 - [ ] Computador:
-  - Pestaña 1: la presentación, en la lámina 2.
-  - Pestaña 2: `/dashboard`.
-  - Pestaña 3: `https://guardared.vercel.app/ticket/3`.
+  - Ventana 1: la presentación en modo Presentar, en la lámina 1.
+  - Ventana 2, pestaña 1: `/dashboard`.
+  - Ventana 2, pestaña 2: `https://guardared.vercel.app/ticket/3`.
 - [ ] B tiene el chat del bot abierto y el video a mano en la galería.
 - [ ] C tiene el teléfono desbloqueado.
 - [ ] Cada 3–4 jueces, limpiar con el SQL de 1.3. Si no alcanza, no importa: el ticket nuevo queda arriba.
 
 ## 3. Durante (3 minutos)
 
+Las palabras exactas están en [`guia-pitch.md` §4](../docs/presentacion/guia-pitch.md#4-guion-de-3-minutos-con-la-demo-integrada).
+
 | Momento | Quién | Qué hace |
 |---|---|---|
 | 0:00 | B | Manda el video **como video**. Cuando el bot pida la ubicación, escribe: `Los Arrayanes 1500, Las Condes`. |
-| 0:00–0:45 | A | Pitch con las láminas 2 y 3, mientras la IA analiza (20–40 s). |
-| ~0:45 | A | Pestaña 2: aparece el punto rojo y la alerta del ticket nuevo. Clic en la alerta y muestra "Cómo se calculó el riesgo". |
+| 0:00–0:45 | A | Láminas 1, 2 y 3 mientras la IA analiza (20–40 s). Termina con "hace treinta segundos mi compañero mandó un video". |
+| 0:45 | A | Ventana 2, `/dashboard`: aparece el punto rojo. Clic en la alerta y muestra "Cómo se calculó el riesgo". |
 | 1:00 | A | **Aprobar despacho** → **Llamar a cuadrilla (Voz IA)**. |
 | 1:10 | C | Escucha al agente y responde: **"Sí, acepto la orden."** |
-| 1:40 | A | El ticket pasa a "Cuadrilla en camino". C muestra el WhatsApp con la ruta. |
-| 1:45 | A | Pestaña 3 (ticket #3, caso ya cerrado): arrastra el comparador y abre "Descargar oficio (PDF)". |
-| 2:15 | A | Lámina 4: por qué es complejo. |
-| 2:45 | A | Lámina 5: cierre. |
+| 1:30 | A | El ticket pasa a "Cuadrilla en camino". C muestra el WhatsApp con la ruta. |
+| 1:40 | A | Pestaña `/ticket/3`: arrastra el comparador y abre "Descargar oficio (PDF)". |
+| 2:10 | A | Ventana 1, lámina 4: por qué es complejo. |
+| 2:40 | A | Lámina 5: cierre y QR. Se queda en pantalla para las preguntas. |
 
 Si sobra tiempo: en el dashboard, botón **"Simular frente 72 h"** en el mapa. Muestra qué puntos pasan a crítico con el temporal y cuáles ya están protegidos por una poda. Se sale con "Volver a real".
 

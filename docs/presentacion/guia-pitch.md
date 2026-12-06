@@ -23,36 +23,95 @@ Todo lo que no empuje uno de estos cuatro mensajes **se queda fuera del pitch**:
 
 ## 3. Presentación de apoyo (link público)
 
-Google Slides con link público, 5 láminas. Poca letra: el protagonista es la demo.
+**[GuardaRed · Pitch Hack Infra Futuro 2026](https://docs.google.com/presentation/d/1BFyYGuAZBaPHd8qOiXOw-WItal3dLzcinJStOYVKkoY/edit?usp=drivesdk)** en Google Slides, con link público. 5 láminas más un anexo. Cada lámina trae notas del orador.
 
-| # | Lámina | Contenido |
-|---|---|---|
-| 1 | **Portada** | "GuardaRed" + la frase. Foto de una rama sobre un cable. URL `guardared.vercel.app`. |
-| 2 | **El problema** | "1 de agosto de 2024: más de 2.000 árboles sobre la red · ~1 millón de clientes sin luz." Debajo: "Árboles: 2ª causa de cortes en Chile (15 %)". Fuentes en letra chica (ver §9). |
-| 3 | **La cadena rota → la cadena completa** | Una fila de 6 íconos: Vecino (WhatsApp) → IA + clima → Mapa municipal → Voz a la cuadrilla → Foto del después → Oficio. "Sin apps. Sin contraseñas. Sin papel." |
-| 4 | **Por qué no es trivial** | El diagrama de arquitectura del README y tres cifras: 407 pruebas · 47 PRs · en producción en Cloud Run + Vercel. La fórmula `visual × viento × lluvia` en grande. |
-| 5 | **Impacto y siguiente paso** | Quién gana: el vecino (luz), el municipio (prioriza con datos y evidencia), la pyme de poda (cobra con respaldo), la distribuidora (cumple con la SEC). Siguiente paso: piloto con una comuna antes de la temporada de temporales. Créditos de fotos y videos. |
-
-Lámina opcional de respaldo (no se presenta, sirve para preguntas): el flujo de trabajo del equipo ([`flujos.md` §3](flujos.md#3-flujo-del-equipo)).
-
-## 4. Guion de 3 minutos
-
-Dos personas: **A** habla, **B** maneja el teléfono del vecino y el computador. Una tercera (o el propio juez) hace de jefe de cuadrilla en la llamada.
-
-| Tiempo | Pantalla | Quién | Qué se dice / hace |
+| # | Lámina | Qué tiene | Para qué sirve en el pitch |
 |---|---|---|---|
-| **0:00** | Lámina 2 | B | **Envía el video por WhatsApp** y la ubicación (ver §5). La IA trabaja mientras A habla. |
-| 0:00–0:20 | Lámina 2 | A | "El 1 de agosto de 2024 cayeron más de 2.000 árboles sobre la red de Santiago y cerca de un millón de clientes quedó sin luz. Los árboles son la segunda causa de cortes en Chile. Y casi siempre la rama estaba a la vista días antes." |
-| 0:20–0:45 | Lámina 3 | A | "Lo que falla es la cadena: el vecino no sabe a quién avisar, el municipio no sabe si le toca a él o a la eléctrica, y la cuadrilla trabaja con papel. GuardaRed une esa cadena con agentes de IA, sin apps ni contraseñas. Lo están viendo en vivo: hace 40 segundos mi compañero mandó un video por WhatsApp." |
-| 0:45–1:00 | Panel municipal | A | "Ese punto rojo acaba de aparecer, sin recargar. La IA vio contacto directo con una línea de media tensión. Pero el riesgo no lo decide el modelo: es una fórmula. Visual 0,85 por el viento pronosticado a 72 horas: crítico." *(señala el medidor "Cómo se calculó el riesgo")* |
-| 1:00–1:45 | Panel municipal | A + jefe | "La municipalidad aprueba con un clic…" *(Aprobar despacho)* "…y un agente de voz llama al jefe de cuadrilla." *(Llamar a cuadrilla)* El agente lee la orden; el jefe responde **"Sí, acepto la orden"**. "Aceptó: el ticket pasó a despachado y la cuadrilla ya tiene la ruta en su WhatsApp." |
-| 1:45–2:15 | `/ticket/3` | A | "La poda tarda horas, así que les muestro un caso real que ya cerramos. La cuadrilla sube la foto del después y la IA la compara con la del antes." *(arrastra el comparador; sin `dev` en producción se ven las dos fotos lado a lado)* "Solo con evidencia se cierra el ticket, se genera este oficio en PDF y se le avisa al vecino." |
-| 2:15–2:45 | Lámina 4 | A | "¿Por qué no es trivial? Es un sistema distribuido: webhook de WhatsApp, extracción de fotogramas con OpenCV, Gemini con salida estructurada y validada, pronóstico a 72 horas, una máquina de estados compartida entre Python y TypeScript, mapa en tiempo real con seguridad por comuna y empresa, y un agente de voz que actúa sobre la base de datos. 407 pruebas, en producción en Cloud Run y Vercel." |
-| 2:45–3:00 | Lámina 5 | A | "Antes del próximo temporal, cada comuna puede saber qué ramas van a cortar la luz y cuáles ya podó. GuardaRed: la luz se cuida antes de que se corte." |
+| 1 | **Portada** | Foto de la rama con chispas sobre el cable. "La rama que corta la luz estaba a la vista antes del temporal." Y la URL. | La gran idea en una frase. 5 segundos. |
+| 2 | **El problema** | **30.211** clientes sin luz en la RM (SEC), barras por comuna, y abajo el contexto: 15 % de los cortes, >2.000 árboles y ~1 millón de clientes en agosto de 2024. | Un número que se recuerda. Cubre el análisis de la IA. |
+| 3 | **Hoy vs. con GuardaRed** | Arriba, un cable cortado en 4 eslabones. Abajo, un cable continuo con los 6 pasos. | El contraste entre lo que pasa hoy y lo que puede ser. Puente a la demo. |
+| 4 | **Por qué no es trivial** | `riesgo = visual × viento × lluvia`, el pipeline, 407 pruebas · 47 PRs · en producción, y la captura real del ticket #3. | Complejidad técnica (15 %). |
+| 5 | **Cierre** | "Próximo temporal: la rama ya estaba podada." Quién gana, el pedido del piloto y un **QR** a la app. | Lo que el juez se lleva. Queda en pantalla durante las preguntas. |
+| 6 | **Anexo** | Cómo trabajamos: issue → PR → CI → deploy → auditoría. | Solo si preguntan. No se presenta. |
 
-Si la demo en vivo falla en cualquier punto: "Les muestro la grabación" y se pasa al video de respaldo **sin explicar el error**.
+**Cómo manejar las pantallas.** Usen dos ventanas de Chrome, no pestañas:
 
-Si sobra tiempo o el juez pregunta por la prevención: abre el **simulador de temporal** con "Temporal Ago-2024" y muestra cuántos puntos pasan a crítico y cuáles ya están protegidos por una poda previa. Solo si `dev` ya está en producción (ver §6).
+- **Ventana 1:** la presentación en modo **Presentar**, a pantalla completa.
+- **Ventana 2:** con dos pestañas, `/dashboard` y `https://guardared.vercel.app/ticket/3`.
+
+Para cambiar entre ventanas, `Alt+Tab` en Windows y Linux, o `Cmd` + la tecla del acento grave (\`) en Mac. Así no se sale del modo presentación y la lámina queda donde la dejaron. Ensáyenlo: el salto tiene que tomar menos de un segundo.
+
+## 4. Guion de 3 minutos, con la demo integrada
+
+**La idea:** la demo no va después del pitch, va adentro. B manda el video en el segundo 0, y las láminas 1 a 3 llenan exactamente el tiempo que tarda la IA (20 a 40 s). Cuando A termina la lámina 3, el punto ya está en el mapa.
+
+**Roles:** A habla y maneja el computador. B es el vecino y manda el video. C es el jefe de cuadrilla y contesta la llamada. Si no hay C, lo hace B.
+
+### 0:00 – 0:05 · Lámina 1 (portada)
+
+*B, en silencio, manda el video por WhatsApp y escribe la dirección (§5).*
+
+> **A:** "Somos GuardaRed. Nuestra idea en una frase: la rama que corta la luz estaba a la vista antes del temporal."
+
+*A pasa a la lámina 2.*
+
+### 0:05 – 0:25 · Lámina 2 (el problema)
+
+> **A:** "En el último reporte de la SEC por viento, 30.211 clientes quedaron sin luz en la Región Metropolitana; 13 mil solo en Puente Alto. Y no es un caso aislado: los árboles son la segunda causa de cortes de luz en Chile. En agosto de 2024 cayeron más de 2.000 sobre la red y un millón de clientes quedó a oscuras."
+
+### 0:25 – 0:45 · Lámina 3 (hoy vs. con GuardaRed)
+
+> **A** *(señala la fila de arriba)*: "Hoy el problema no es podar, es avisar. El vecino no sabe a quién llamar, el municipio no sabe si le toca a él o a la eléctrica, la orden llega por teléfono y el cierre no queda respaldado."
+>
+> *(señala la fila de abajo)* "GuardaRed une esa cadena con agentes de IA, sin apps ni contraseñas. Y no se los voy a contar: hace treinta segundos mi compañero mandó un video por WhatsApp."
+
+*A cambia a la ventana 2, pestaña `/dashboard`.*
+
+### 0:45 – 1:00 · Demo: el punto aparece
+
+> **A:** "Ese punto rojo acaba de llegar, sin recargar. La IA vio la rama tocando una línea de media tensión."
+
+*Clic en la alerta "El ticket #N es crítico…". Señala "Cómo se calculó el riesgo".*
+
+> **A:** "Pero el riesgo no lo inventa el modelo. Lo calcula una fórmula: lo que vio la IA, multiplicado por el viento y la lluvia de las próximas 72 horas. Crítico."
+
+> Si en 60 s no aparece: "Les muestro uno que entró hace un rato." Abre el ticket #5 y sigue igual.
+
+### 1:00 – 1:40 · Demo: despacho por voz
+
+> **A:** "La municipalidad aprueba con un clic…" *(**Aprobar despacho**)* "…y un agente de voz llama al jefe de cuadrilla." *(**Llamar a cuadrilla (Voz IA)**)*
+
+*El agente lee la orden. C responde:* **"Sí, acepto la orden."**
+
+> **A:** "Aceptó. El ticket pasó a despachado y la cuadrilla ya tiene la ruta en su WhatsApp." *(C levanta el teléfono con el mensaje.)*
+
+> Si la llamada no se oye: C aprieta **"Aceptar orden"** en `/cuadrilla`. A dice: "También puede aceptarla desde su teléfono" y sigue.
+
+### 1:40 – 2:10 · Demo: el cierre con evidencia
+
+*A cambia a la pestaña `/ticket/3`.*
+
+> **A:** "Podar toma horas, así que les muestro un caso que ya cerramos. La cuadrilla sube la foto del después y la IA la compara con la del antes." *(arrastra el comparador)* "Sin evidencia no se cierra. Con ella, se genera este oficio" *(abre "Descargar oficio (PDF)")* "y el vecino recibe el aviso."
+
+*A vuelve a la ventana 1 y pasa a la lámina 4.*
+
+### 2:10 – 2:40 · Lámina 4 (complejidad)
+
+> **A:** "Lo que acaban de ver no es un prompt, es un sistema. El modelo solo describe la escena en un JSON validado; el riesgo lo decide esta fórmula, así que un funcionario puede auditarlo. Detrás hay extracción de fotogramas, pronóstico a 72 horas, un mapa en tiempo real con permisos por comuna y empresa, y un agente de voz que escribe en la base de datos. 407 pruebas, y todo en producción: lo que ven a la derecha es el ticket real."
+
+### 2:40 – 3:00 · Lámina 5 (cierre)
+
+> **A:** "Así se ve el próximo temporal: la rama ya estaba podada. Buscamos una comuna para un piloto antes de la temporada de temporales. El QR los lleva a la app. Gracias."
+
+*Se queda la lámina 5 en pantalla para las preguntas.*
+
+### Reglas para que salga en 3:00
+
+- **El reloj manda.** Si a los 2:30 siguen en la demo, salten directo a la lámina 5. Mejor terminar a tiempo que mostrar todo.
+- **Nunca expliquen un error.** Usen el plan B de cada paso y sigan hablando.
+- **No lean las láminas.** Tienen poca letra a propósito: el guion de arriba va de memoria, y las notas del orador sirven de apoyo.
+- **Si sobra tiempo** o el juez pregunta por la prevención, abran **"Simular frente 72 h"** en el mapa: muestra qué puntos pasan a crítico con el temporal y cuáles ya están protegidos por una poda.
+- **Fecha del reporte de la SEC:** el guion dice "el último reporte". Si confirman que es de hoy, digan "esta mañana": pega más fuerte.
 
 ## 5. Demo paso a paso
 
@@ -63,7 +122,7 @@ Si sobra tiempo o el juez pregunta por la prevención: abre el **simulador de te
 1. Panel municipal abierto en el computador con la cuenta `muni`, con el sonido y el micrófono probados.
 2. Teléfono del vecino con el chat del bot abierto y `demo/videos/01_critico_rama_en_tendido.mp4` en la galería.
 3. Pestaña con `https://guardared.vercel.app/ticket/3` (caso cerrado, con comparador y oficio).
-4. Presentación abierta en la lámina 2.
+4. Presentación en modo Presentar, en la lámina 1 (ventana 1).
 5. Ticket de la vuelta anterior: ya no molesta, el nuevo aparece arriba. Limpia con el SQL de `demo/README.md` §7 cada 3–4 jueces.
 
 **Durante:**
@@ -82,7 +141,7 @@ Si sobra tiempo o el juez pregunta por la prevención: abre el **simulador de te
 | Hora | Tarea | Responsable | Hecho |
 |---|---|---|---|
 | Ya | Decidir si `dev` pasa a producción: trae el simulador, el comparador antes/después, el QR y las correcciones de las auditorías. Si sí: PR `dev` → `main`, esperar el deploy de Vercel y probar el panel y `/ticket/3` en producción. Si no hay tiempo para probarlo, **no se muestra** y el guion usa las dos fotos lado a lado. | Sebastián | [ ] |
-| Ya | Presentación de 5 láminas en Google Slides con **link público** (lo exige la entrega). | María | [ ] |
+| Ya | Presentación en Google Slides con **link público** (lo exige la entrega): lista, link en §3. | María | [x] |
 | Ya | Grabación de pantalla de respaldo del flujo completo, 2–3 min (issue #24). | María | [ ] |
 | 11:30 | `DEMO=1` y `--min-instances=1` en Cloud Run (comandos en `demo/README.md` §4). | Sebastián | [ ] |
 | 11:30 | Teléfonos del vecino y del jefe en la lista "Para" de Meta y con "hola" enviado al bot (ventana de 24 h). | Benjamín | [ ] |
