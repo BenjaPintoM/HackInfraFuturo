@@ -117,10 +117,23 @@ class WhatsAppFalso:
 # --- verificar_y_cerrar ----------------------------------------------------
 
 
+@pytest.fixture(autouse=True)
+def oficios(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Reemplaza la emisión real del oficio (#15): llamaría a Gemini y a Supabase."""
+    from app.services import oficio
+
+    emitidos: list[int] = []
+    monkeypatch.setattr(
+        oficio, "emitir_oficio_en_segundo_plano", lambda ticket_id, *, repo: emitidos.append(ticket_id)
+    )
+    return emitidos
+
+
 @pytest.mark.parametrize("confianza", [UMBRAL_CONFIANZA, 0.92])
 def test_cierra_ticket_y_notifica_vecino_si_despejado_y_confiable(
     confianza: float,
     caplog: pytest.LogCaptureFixture,
+    oficios: list[int],
 ):
     ticket = _ticket_despachado()
     repo = RepoFalso(ticket)
@@ -160,9 +173,33 @@ def test_cierra_ticket_y_notifica_vecino_si_despejado_y_confiable(
     assert wa.cierres[0].estado == "cerrado"
     assert wa.mensajes == []
     assert any("Ticket #42 cerrado (despeje verificado" in r.message for r in caplog.records)
+    assert oficios == [42]
 
 
-def test_no_despejado_mantiene_estado_y_avisa_a_cuadrilla(monkeypatch: pytest.MonkeyPatch):
+def test_falla_del_oficio_no_revierte_el_cierre():
+    repo = RepoFalso(_ticket_despachado())
+    wa = WhatsAppFalso()
+
+    def emitir_roto(ticket_id: int, *, repo: Any) -> None:
+        raise RuntimeError("xhtml2pdf explotó")
+
+    resultado = verificar_y_cerrar(
+        42,
+        repo=repo,
+        whatsapp=wa,
+        verificar=lambda d, a: VerificacionDespeje(despejado=True, confianza=0.9, descripcion="Despejado."),
+        descargar=lambda url: b"IMG",
+        emitir=emitir_roto,
+    )
+
+    assert resultado is not None and resultado.despejado
+    assert repo.tickets[42].estado == "cerrado"
+    assert len(wa.cierres) == 1
+
+
+def test_no_despejado_mantiene_estado_y_avisa_a_cuadrilla(
+    monkeypatch: pytest.MonkeyPatch, oficios: list[int]
+):
     monkeypatch.setattr(settings, "cuadrilla_whatsapp_phone", "+56911112222")
     monkeypatch.setattr(settings, "jefe_cuadrilla_phone", "+56933334444")
     repo = RepoFalso(_ticket_despachado())
@@ -191,6 +228,7 @@ def test_no_despejado_mantiene_estado_y_avisa_a_cuadrilla(monkeypatch: pytest.Mo
     assert "Ticket #42" in cuerpo
     assert "no confirma el despeje" in cuerpo
     assert esperado.descripcion in cuerpo
+    assert oficios == []
 
 
 def test_baja_confianza_no_cierra_y_avisa_a_jefe_como_respaldo(

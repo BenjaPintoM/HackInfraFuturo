@@ -340,3 +340,59 @@ def test_subir_foto_despues_programa_verificacion_cierre(
     assert ticket_id_llamado == 42
     assert repo_llamado is repo
     assert isinstance(whatsapp_llamado, NoOpWhatsAppNotifier)
+
+
+# --- POST /api/tickets/{id}/oficio (#15) ----------------------------------
+
+
+def _cerrar(repo: InMemoryTicketRepo, ticket_id: int = 42) -> None:
+    repo.tickets[ticket_id] = repo.tickets[ticket_id].model_copy(update={"estado": "cerrado"})
+
+
+def test_regenerar_oficio_ok(client: TestClient, repo: InMemoryTicketRepo, monkeypatch: pytest.MonkeyPatch):
+    _cerrar(repo)
+    llamadas: list[int] = []
+
+    def fake_emitir(ticket_id: int, *, repo: Any) -> Ticket:
+        llamadas.append(ticket_id)
+        return repo.update_ticket(ticket_id, {"oficio_url": "https://x/oficios/42.pdf?v=1"})
+
+    monkeypatch.setattr(tickets_router, "emitir_oficio", fake_emitir)
+    resp = client.post("/api/tickets/42/oficio")
+    assert resp.status_code == 200
+    assert resp.json()["oficio_url"] == "https://x/oficios/42.pdf?v=1"
+    assert llamadas == [42]
+
+
+def test_regenerar_oficio_no_cerrado_409(client: TestClient):
+    # Sin parchar emitir_oficio: la validación de estado corta antes de llamar a la IA.
+    resp = client.post("/api/tickets/42/oficio")
+    assert resp.status_code == 409
+    assert "cerrarse" in resp.json()["detail"]
+
+
+def test_regenerar_oficio_404(client: TestClient):
+    assert client.post("/api/tickets/999/oficio").status_code == 404
+
+
+def test_regenerar_oficio_falla_502(client: TestClient, repo: InMemoryTicketRepo, monkeypatch: pytest.MonkeyPatch):
+    from app.services.oficio import ErrorOficio
+
+    _cerrar(repo)
+
+    def fake_emitir(ticket_id: int, *, repo: Any) -> Ticket:
+        raise ErrorOficio("Storage caído")
+
+    monkeypatch.setattr(tickets_router, "emitir_oficio", fake_emitir)
+    resp = client.post("/api/tickets/42/oficio")
+    assert resp.status_code == 502
+    assert "Storage caído" in resp.json()["detail"]
+
+
+def test_regenerar_oficio_valida_tool_secret(client: TestClient, repo: InMemoryTicketRepo, monkeypatch: pytest.MonkeyPatch):
+    _cerrar(repo)
+    monkeypatch.setattr(settings, "tool_secret", "secreto-demo")
+    monkeypatch.setattr(tickets_router, "emitir_oficio", lambda ticket_id, *, repo: repo.get_ticket(ticket_id))
+    assert client.post("/api/tickets/42/oficio").status_code == 401
+    ok = client.post("/api/tickets/42/oficio", headers={"X-Tool-Secret": "secreto-demo"})
+    assert ok.status_code == 200

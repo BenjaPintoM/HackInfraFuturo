@@ -42,6 +42,8 @@ class TicketRepository(Protocol):
         ext: str,
     ) -> str: ...
 
+    def upload_oficio(self, ticket_id: int, pdf: bytes) -> str: ...
+
 
 class SupabaseTicketRepository:
     def __init__(
@@ -130,7 +132,23 @@ class SupabaseTicketRepository:
         content_type: str,
         ext: str,
     ) -> str:
-        object_path = f"despues/{ticket_id}.{ext}"
+        return self._subir(
+            f"despues/{ticket_id}.{ext}",
+            content,
+            content_type,
+            f"Error subiendo foto del después para ticket #{ticket_id}",
+        )
+
+    def upload_oficio(self, ticket_id: int, pdf: bytes) -> str:
+        """Sube (o reemplaza) oficios/<id>.pdf y devuelve su URL pública versionada."""
+        return self._subir(
+            f"oficios/{ticket_id}.pdf",
+            pdf,
+            "application/pdf",
+            f"Error subiendo oficio del ticket #{ticket_id}",
+        )
+
+    def _subir(self, object_path: str, content: bytes, content_type: str, error: str) -> str:
         url = f"{self.base_url}/storage/v1/object/{self.bucket}/{object_path}"
         headers = {
             **self._headers,
@@ -146,10 +164,9 @@ class SupabaseTicketRepository:
             )
             resp.raise_for_status()
         except httpx.HTTPError as exc:
-            raise SupabaseAPIError(
-                f"Error subiendo foto del después para ticket #{ticket_id}: {exc}"
-            ) from exc
+            raise SupabaseAPIError(f"{error}: {exc}") from exc
 
+        # ?v= evita que el navegador o la CDN sirvan la versión anterior tras un reemplazo.
         version = int(time.time())
         return f"{self.base_url}/storage/v1/object/public/{self.bucket}/{object_path}?v={version}"
 
