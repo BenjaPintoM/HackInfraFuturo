@@ -115,3 +115,26 @@ export async function obtenerPerfil(token: string): Promise<ResultadoPerfil> {
     return { estado: "error" };
   }
 }
+
+export type FilaRankingApi = {
+  posicion: number;
+  alias: string;
+  nivel: string;
+  puntos: number;
+};
+
+/**
+ * GET /api/vecinos/ranking?comuna_id= → top por alias (sin teléfonos).
+ * Si el endpoint no existe todavía o falla, devuelve [] y la home no se rompe.
+ */
+export async function obtenerRanking(comunaId?: number): Promise<FilaRankingApi[]> {
+  try {
+    const query = comunaId ? `?comuna_id=${comunaId}` : "";
+    const res = await fetch(`${API_URL}/api/vecinos/ranking${query}`);
+    if (!res.ok) return [];
+    const data: unknown = await res.json();
+    return Array.isArray(data) ? (data as FilaRankingApi[]).slice(0, 5) : [];
+  } catch {
+    return [];
+  }
+}
