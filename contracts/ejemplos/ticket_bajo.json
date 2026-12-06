@@ -1,0 +1,41 @@
+{
+  "id": 43,
+  "reporter_phone": "+56987654321",
+  "lat": -38.7398,
+  "lng": -72.6012,
+  "direccion": "Pedro de Valdivia 850, Temuco",
+  "comuna_id": 1,
+  "estado": "analizado",
+  "riesgo": "bajo",
+  "riesgo_detalle": {
+    "puntaje_visual": 0.2,
+    "factor_viento": 1.0,
+    "factor_lluvia": 1.0,
+    "indice": 0.2,
+    "nivel": "bajo"
+  },
+  "jurisdiccion": "municipal",
+  "analisis": {
+    "escena_valida": true,
+    "contacto": "despejado",
+    "tipo_linea": "baja_tension",
+    "follaje": "ralo",
+    "confianza": 0.74,
+    "descripcion": "Árbol ornamental con ramas a distancia segura del tendido",
+    "fotograma_principal": 0
+  },
+  "clima": {
+    "fuente": "open-meteo",
+    "horizonte_h": 72,
+    "rafaga_max_kmh": 24.0,
+    "hora_rafaga_max": "2026-12-06T18:00:00-03:00",
+    "precipitacion_total_mm": 0.0,
+    "consultado_en": "2026-12-06T10:20:11-03:00"
+  },
+  "empresa_id": null,
+  "foto_antes_url": "https://example.supabase.co/storage/v1/object/public/fotos/antes/43.jpg",
+  "foto_despues_url": null,
+  "oficio_url": null,
+  "created_at": "2026-12-06T10:19:50-03:00",
+  "updated_at": "2026-12-06T10:20:12-03:00"
+}

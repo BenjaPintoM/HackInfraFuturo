@@ -16,7 +16,7 @@
 7. [Modelo de datos y seguridad](#7-modelo-de-datos-y-seguridad)
 8. [Alineación con el Track 04](#8-alineación-con-el-track-04)
 9. [Demo de 3 minutos](#9-demo-de-3-minutos)
-10. [Plan de trabajo de 24 horas](#10-plan-de-trabajo-de-24-horas)
+10. [Plan de trabajo de 12 horas](#10-plan-de-trabajo-de-12-horas-3-personas)
 11. [Plan B](#11-plan-b)
 12. [Decisiones y criterios](#12-decisiones-y-criterios)
 
@@ -103,7 +103,6 @@ El principio de diseño es que **nadie debe recordar una contraseña**.
 
 ## 4. Por qué el modelo multi-rol multiplica el valor
 
-- **Filtra el spam y valida denuncias.** Si un vecino hace un reporte crítico, queda "por verificar" y se avisa al inspector más cercano para que lo revise en su ronda.
 - **Resuelve la jurisdicción.** La poda ornamental va a la cuadrilla municipal y el despeje de media tensión va a la contratista eléctrica. El agente enruta la orden al perfil correcto.
 - **Una sola plataforma.** Municipalidad y contratista trabajan en el mismo sistema, pero cada uno ve solo lo suyo.
 - **Respaldo de cumplimiento.** La foto del "después", validada por la IA, deja el respaldo listo para que la pyme de poda facture.
@@ -120,11 +119,7 @@ flowchart TD
     D --> E[Open-Meteo: ráfagas y lluvia 72 h]
     E --> F{Índice de Riesgo}
     F -->|Bajo / Medio| G[Registro en mapa]
-    F -->|Crítico| H{¿Quién reporta?}
-    H -->|Vecino| I[Por verificar: aviso al inspector más cercano]
-    H -->|Inspector| J[Validado]
-    I --> J
-    J --> K[Punto en vivo en mapa municipal]
+    F -->|Crítico| K[Punto en vivo en mapa municipal]
     K --> L{Jurisdicción}
     L -->|Ornamental| M[Cuadrilla municipal]
     L -->|Media tensión| N[Contratista eléctrica]
@@ -136,7 +131,7 @@ flowchart TD
     R --> S[Ticket cerrado + oficio PDF + aviso al vecino]
 ```
 
-**Estados del ticket:** `recibido → analizado → por_verificar → validado → aprobado → despachado → cerrado`
+**Estados del ticket:** `recibido → analizado → aprobado → despachado → cerrado`
 
 ## 6. Stack técnico
 
@@ -246,7 +241,7 @@ create policy contratista_ve_lo_suyo on tickets for select using (
 |---|---|
 | Ojos en el mundo físico | Visión computacional sobre videos de inspectores municipales y reportes de vecinos |
 | Sin computador ni teclado | WhatsApp, llamada de voz y enlace sin contraseña para las cuadrillas |
-| Agentes de principio a fin | Detecta, valida, enruta, llama, verifica y documenta |
+| Agentes de principio a fin | Detecta, enruta, llama, verifica y documenta |
 | Superpoderes al chico | Las pymes de poda reciben órdenes y respaldo de cumplimiento sin papeleo |
 | Cuello de botella crítico | Continuidad eléctrica y coordinación público-privada |
 
@@ -260,21 +255,47 @@ create policy contratista_ve_lo_suyo on tickets for select using (
 6. La cuadrilla envía la foto del "después" y el ticket se cierra.
 7. El vecino recibe el aviso y se muestra el oficio en PDF.
 
-## 10. Plan de trabajo de 24 horas
+## 10. Plan de trabajo de 12 horas (3 personas)
 
-| Bloque | A — Ingesta | B — IA | C — Datos y web | D — Voz y mensajería |
-|---|---|---|---|---|
-| **0–8 h** | Webhook WhatsApp, unión de video y ubicación, fotogramas | Prompt de visión, fórmula de riesgo, Open-Meteo | Supabase: `profiles`, roles, RLS, `tickets`, seed de cuentas, homepage e ingreso por correo | Agente ElevenLabs y número |
-| **8–16 h** | Integración del flujo completo y foto del "después" | Enrutamiento por jurisdicción y oficio PDF | Mapa realtime y botón "Aprobar despacho" | Disparo de la llamada y mensajes de WhatsApp a cuadrilla y vecino |
-| **16–20 h** | Pruebas de punta a punta con videos reales | ← | ← | ← |
-| **20–24 h** | **Congelar código** y ensayar la demo 3 veces | ← | ← | ← |
+**Equipo:**
+- **Sebastián:** ingesta e IA (WhatsApp, fotogramas, Mistral, clima, riesgo, oficio).
+- **Benjamín:** datos y acción (Supabase, API, agente de voz, mensajes salientes, ingreso).
+- **María:** frontend y pitch (homepage, seguimiento, dashboard, vista de cuadrilla, presentación).
 
-**Si no alcanza el tiempo, se recorta en este orden:**
-1. Verificación del reporte vecinal por un inspector
-2. Enrutamiento por jurisdicción
-3. Aprobación con 1 clic
+**Recortado desde el inicio para caber en 12 h:** la verificación del reporte vecinal por un inspector. El reporte crítico va directo al mapa y la Dirección lo aprueba.
 
-**No se recortan:** la llamada de voz y la foto del "después".
+### Estructura del repositorio
+
+```
+/backend   FastAPI: webhook WhatsApp, IA, clima, riesgo, PDF, API
+/web       Next.js + Leaflet: homepage, seguimiento, ingreso, dashboard, cuadrilla
+/supabase  schema.sql + seed.sql
+```
+
+Despliegue: el **backend se expone con un túnel** (cloudflared o ngrok) desde un notebook, porque Twilio y ElevenLabs necesitan una URL pública. El **frontend va en Vercel**.
+
+### Cronograma
+
+| Hora | Sebastián | Benjamín | María |
+|---|---|---|---|
+| **H0–1** | Twilio sandbox + túnel público. Con María: contrato JSON de visión | Repo, `.env.example`, Supabase: tablas, bucket de fotos, seed de cuentas demo | Next.js base + estilos del mockup |
+| **H1–3** | Webhook: video, ubicación y texto; `reportes_pendientes` (10 min); respuestas del bot; Nominatim | API: ticket público, aprobar despacho, aceptar orden, subir foto del después | Homepage: hero, WhatsApp + QR, "¿Tienes un ticket?", "Iniciar sesión" |
+| **H3–5** | Fotogramas (FFmpeg + OpenCV), prompt de visión Mistral, Open-Meteo, fórmula de riesgo y jurisdicción | Agente ElevenLabs: prompt, voz, *tool* `aceptar_orden`, número Twilio | Seguimiento del ticket (+ error) y dashboard: mapa Leaflet con Realtime |
+| **H5** | **Checkpoint 1:** un video por WhatsApp aparece como ticket con riesgo en el mapa | ← | ← |
+| **H5–8** | Verificación de la foto del después (Mistral) y oficio PDF | Disparo de la llamada al aprobar; WhatsApp salientes (vecino: aviso + enlace; cuadrilla: orden + Google Maps); ingreso por correo y redirección por rol | Dashboard: KPIs, tarjeta del ticket, botón "Aprobar despacho", actividad del agente; vista móvil de la cuadrilla: orden y cierre |
+| **H8** | **Checkpoint 2:** flujo completo de punta a punta | ← | ← |
+| **H8–10** | Modo `DEMO=1` con caché; ajustar el prompt con videos reales | Pruebas de punta a punta; corrección de errores | Slides y guion de 3 min; grabación de pantalla de respaldo |
+| **H10** | **Congelar código** | ← | ← |
+| **H10–12** | Ensayar la demo 3 veces y dejar margen para imprevistos | ← | ← |
+
+### Si vamos atrasados en el checkpoint 2, se recorta en este orden
+
+1. **RLS:** filtrar por comuna o empresa en la consulta del frontend.
+2. **Envío de correos del ingreso:** usar enlaces generados para las cuentas demo (`auth.admin.generateLink`).
+3. **Oficio PDF:** mostrarlo como página HTML imprimible.
+4. **Jurisdicción:** fijarla en "contratista eléctrica".
+
+**No se recortan:** la entrada por WhatsApp, la visión con el riesgo, el mapa con "Aprobar despacho", la llamada de voz y la foto del después.
 
 ## 11. Plan B
 
