@@ -115,7 +115,7 @@ flowchart TD
     A2 --> A3[Une video + ubicación por teléfono, máx. 10 min, y confirma la dirección]
     A3 --> B[Identifica remitente y rol por número]
     B --> C[Extrae 3 fotogramas nítidos]
-    C --> D[Mistral analiza: cables, contacto, follaje, tipo de línea]
+    C --> D[Gemini analiza: cables, contacto, follaje, tipo de línea]
     D --> E[Open-Meteo: ráfagas y lluvia 72 h]
     E --> F{Índice de Riesgo}
     F -->|Bajo / Medio| G[Registro en mapa]
@@ -140,7 +140,7 @@ flowchart TD
 | Entrada y notificaciones | WhatsApp (Meta WhatsApp Cloud API, número de prueba) | Recibe el video y la ubicación en mensajes separados (ver 6.1), avisa a vecinos y cuadrillas |
 | Geocodificación | Nominatim (OpenStreetMap) | Convierte la coordenada en dirección para confirmar, y la dirección en coordenada como respaldo |
 | Fotogramas | Python + FFmpeg + OpenCV | 1 fotograma cada 2 s; se quedan los 3 más nítidos (varianza del Laplaciano) |
-| Visión y texto | Mistral | Análisis de imágenes en JSON, redacción del oficio, verificación del "después" |
+| Visión y texto | Gemini (Google Cloud) | Análisis de imágenes en JSON, redacción del oficio, verificación del "después" |
 | Clima | Open-Meteo | Ráfagas y precipitación de las próximas 72 h (gratis, sin clave) |
 | Riesgo | Fórmula propia | `puntaje_visual × factor_viento × factor_lluvia`, explicable y determinista |
 | Backend | FastAPI | Webhook y flujo lineal, sin orquestadores |
@@ -150,7 +150,7 @@ flowchart TD
 | Accesos | Supabase Auth (enlace o código por correo) + RLS | Ingreso sin contraseña, rol definido por la cuenta, aislamiento por comuna y por empresa |
 | Frontend | Next.js + Leaflet | Homepage, ingreso, mapa en vivo, aprobación de despachos, descarga de oficios |
 
-> **Modelos:** usamos un solo proveedor, Mistral, para visión y texto. Velum Labs se usará como reemplazo solo si ofrece una API compatible con OpenAI, cambiando una variable de entorno.
+> **Modelos:** usamos un solo proveedor, Gemini (créditos de Google Cloud), para visión y texto. Mistral era el plan original, pero su API responde sin saldo; el código lo sigue soportando y se reactiva con `VISION_PROVIDERS=mistral,gemini`.
 
 ### 6.1 Ubicación: el bot la pide como mensaje aparte
 
@@ -259,7 +259,7 @@ create policy contratista_ve_lo_suyo on tickets for select using (
 ## 10. Plan de trabajo de 12 horas (3 personas)
 
 **Equipo:**
-- **Sebastián:** ingesta e IA (WhatsApp, fotogramas, Mistral, clima, riesgo, oficio).
+- **Sebastián:** ingesta e IA (WhatsApp, fotogramas, visión con Gemini, clima, riesgo, oficio).
 - **Benjamín:** datos y acción (Supabase, API, agente de voz, mensajes salientes, ingreso).
 - **María:** frontend y pitch (homepage, seguimiento, dashboard, vista de cuadrilla, presentación).
 
@@ -281,9 +281,9 @@ Despliegue: el **backend se expone con un túnel** (cloudflared o ngrok) desde u
 |---|---|---|---|
 | **H0–1** | WhatsApp (Meta Cloud API) + túnel público. Con María: contrato JSON de visión | Repo, `.env.example`, Supabase: tablas, bucket de fotos, seed de cuentas demo | Next.js base + estilos del mockup |
 | **H1–3** | Webhook: video, ubicación y texto; `reportes_pendientes` (10 min); respuestas del bot; Nominatim | API: ticket público, aprobar despacho, aceptar orden, subir foto del después | Homepage: hero, WhatsApp + QR, "¿Tienes un ticket?", "Iniciar sesión" |
-| **H3–5** | Fotogramas (FFmpeg + OpenCV), prompt de visión Mistral, Open-Meteo, fórmula de riesgo y jurisdicción | Agente ElevenLabs: prompt, voz, *tool* `aceptar_orden`, número Twilio | Seguimiento del ticket (+ error) y dashboard: mapa Leaflet con Realtime |
+| **H3–5** | Fotogramas (FFmpeg + OpenCV), prompt de visión (Gemini), Open-Meteo, fórmula de riesgo y jurisdicción | Agente ElevenLabs: prompt, voz, *tool* `aceptar_orden`, número Twilio | Seguimiento del ticket (+ error) y dashboard: mapa Leaflet con Realtime |
 | **H5** | **Checkpoint 1:** un video por WhatsApp aparece como ticket con riesgo en el mapa | ← | ← |
-| **H5–8** | Verificación de la foto del después (Mistral) y oficio PDF | Disparo de la llamada al aprobar; WhatsApp salientes (vecino: aviso + enlace; cuadrilla: orden + Google Maps); ingreso por correo y redirección por rol | Dashboard: KPIs, tarjeta del ticket, botón "Aprobar despacho", actividad del agente; vista móvil de la cuadrilla: orden y cierre |
+| **H5–8** | Verificación de la foto del después (Gemini) y oficio PDF | Disparo de la llamada al aprobar; WhatsApp salientes (vecino: aviso + enlace; cuadrilla: orden + Google Maps); ingreso por correo y redirección por rol | Dashboard: KPIs, tarjeta del ticket, botón "Aprobar despacho", actividad del agente; vista móvil de la cuadrilla: orden y cierre |
 | **H8** | **Checkpoint 2:** flujo completo de punta a punta | ← | ← |
 | **H8–10** | Modo `DEMO=1` con caché; ajustar el prompt con videos reales | Pruebas de punta a punta; corrección de errores | Slides y guion de 3 min; grabación de pantalla de respaldo |
 | **H10** | **Congelar código** | ← | ← |
@@ -308,7 +308,7 @@ Despliegue: el **backend se expone con un túnel** (cloudflared o ngrok) desde u
 
 - **Todo lo que no se ve en la demo, se posterga.** Las herramientas no se integran solo porque estén disponibles o tengan premios.
 - **El LLM no decide el riesgo.** Entrega datos estructurados y una fórmula calcula el índice, así se puede explicar y siempre da lo mismo.
-- **Un solo proveedor de IA (Mistral)**, para tener menos integraciones y menos puntos de falla.
+- **Un solo proveedor de IA (Gemini)**, para tener menos integraciones y menos puntos de falla.
 - **Usamos ElevenLabs por la demo, no por el premio.** Una llamada real en la sala muestra mejor que nada el "sin teclado" y el "de principio a fin". Alternativa de menor riesgo: Twilio `<Say>` con "presione 1".
 - **Ingreso solo con correo y cuentas por invitación:** sin contraseñas ni selector de perfil; el rol viene de la cuenta, y una invitación evita que cualquiera se registre como municipalidad o contratista.
 - **Ubicación por mensaje aparte:** WhatsApp borra el GPS de los videos; el bot la pide y la une al video (ver 6.1).

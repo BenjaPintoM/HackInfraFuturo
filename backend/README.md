@@ -30,12 +30,14 @@ Pipeline de IA con un video local (sin Supabase): `python -m app.ia video.mp4 <l
 
 ## Proveedores de visión
 
-`VISION_PROVIDERS` define el orden de preferencia (por defecto `mistral,gemini`). Si un proveedor falla, el pipeline usa el siguiente:
+`VISION_PROVIDERS` define el orden de preferencia (por defecto solo `gemini`). Si un proveedor falla, el pipeline usa el siguiente:
 
 | Variable | Uso |
 |---|---|
-| `MISTRAL_API_KEY`, `MISTRAL_VISION_MODEL` | Principal (`mistral-medium-latest`) |
-| `GEMINI_API_KEY`, `GEMINI_VISION_MODEL` | Respaldo (`gemini-3.5-flash-lite`, endpoint compatible con OpenAI) |
+| `GEMINI_API_KEY`, `GEMINI_VISION_MODEL` | Principal (`gemini-3.5-flash-lite`, endpoint compatible con OpenAI; créditos de Google Cloud) |
+| `MISTRAL_API_KEY`, `MISTRAL_VISION_MODEL` | Opcional (`mistral-medium-latest`). La API responde 402 `billing_wallet_depleted` pese al crédito; se activa con `VISION_PROVIDERS=mistral,gemini` |
+
+`gemini-3.8-flash` también funciona con el mismo esquema, pero tarda ~10 s por llamada contra ~2-3 s de `flash-lite` con el mismo resultado en las pruebas.
 
 Ambos reciben el mismo prompt y el mismo JSON Schema del contrato. Si todos fallan, el ticket solo se descarta cuando **todos** devolvieron salidas inválidas. Ante falta de saldo, una key inválida o un servicio caído, se queda en `recibido`.
 

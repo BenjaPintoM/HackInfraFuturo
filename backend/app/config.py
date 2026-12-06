@@ -27,7 +27,9 @@ class Settings(BaseSettings):
     mistral_text_model: str = "mistral-small-latest"
 
     # Visión: proveedores en orden de preferencia; si uno falla se usa el siguiente
-    vision_providers: str = "mistral,gemini"
+    # Gemini es el único por defecto: Mistral responde 402 (billing_wallet_depleted) pese al crédito.
+    # Para volver a usarlo: VISION_PROVIDERS=mistral,gemini
+    vision_providers: str = "gemini"
 
     # Gemini (respaldo de visión, cobrado a los créditos de Google Cloud)
     gemini_api_key: str = ""

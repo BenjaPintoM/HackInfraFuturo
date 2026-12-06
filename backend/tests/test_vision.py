@@ -253,10 +253,10 @@ def test_salida_invalida_y_sin_saldo_no_descarta():
 # --- Configuración -------------------------------------------------------------
 
 
-def test_por_defecto_mistral_es_principal_y_gemini_respaldo(monkeypatch):
+def test_por_defecto_solo_gemini_y_mistral_opcional(monkeypatch):
     from app.config import Settings
 
-    assert Settings.model_fields["vision_providers"].default == "mistral,gemini"
+    assert Settings.model_fields["vision_providers"].default == "gemini"
     assert Settings.model_fields["mistral_vision_model"].default == "mistral-medium-latest"
     monkeypatch.setattr("app.ia.vision.settings.vision_providers", "mistral,gemini")
     assert [p.nombre for p in proveedores_configurados()] == ["mistral", "gemini"]
