@@ -315,3 +315,11 @@ Despliegue: el **backend se expone con un túnel** (cloudflared o ngrok) desde u
 - **Ingreso solo con correo y cuentas por invitación:** sin contraseñas ni selector de perfil; el rol viene de la cuenta, y una invitación evita que cualquiera se registre como municipalidad o contratista.
 - **Ubicación por mensaje aparte:** WhatsApp borra el GPS de los videos; el bot la pide y la une al video (ver 6.1).
 - **Normativa:** las distancias de seguridad a las líneas se toman de la normativa SEC vigente, verificada por el equipo. No se le piden al LLM.
+
+## Miro
+
+https://miro.com/app/board/uXjVEGZeUwE=/?share_link_id=477285117575
+
+## Prototipo en Figma
+
+https://www.figma.com/design/7KGUs2AwBuim7eRgHYOWQU/Untitled?node-id=2-3&t=T4RH4TePtHLmEeMD-1
