@@ -378,8 +378,16 @@ export default function DashboardComunalPage() {
     setAprobandoId(ticketId);
     setErrorAprobar(null);
     try {
+      const {
+        data: { session },
+      } = await getSupabaseClient().auth.getSession();
+      const headers: Record<string, string> = {};
+      if (session?.access_token) {
+        headers.Authorization = `Bearer ${session.access_token}`;
+      }
       const res = await fetch(`${API_URL}/api/tickets/${ticketId}/aprobar`, {
         method: "POST",
+        headers,
       });
       if (!res.ok) {
         const body = await res.json().catch(() => null);

@@ -103,12 +103,25 @@ def obtener_ticket_publico(
 def aprobar_despacho(
     ticket_id: int,
     background_tasks: BackgroundTasks,
+    usuario: Usuario | None = Depends(requiere("admin_municipal", "inspector_municipal")),
     repo: TicketRepository = Depends(get_ticket_repo),
     voice: VoiceDispatcher = Depends(get_voice_dispatcher),
 ) -> Ticket:
-    """Aprueba el despacho municipal (`analizado` → `aprobado`) y dispara la llamada de voz."""
-    # TODO(#58): validar JWT de Supabase Auth y rol admin_municipal.
+    """Aprueba el despacho municipal (`analizado` → `aprobado`) y dispara la llamada de voz.
+
+    Exige la sesión de Supabase de un usuario municipal de la comuna del ticket (#58).
+    """
     ticket = _get_ticket_or_404(repo, ticket_id)
+    if (
+        usuario is not None
+        and usuario.comuna_id is not None
+        and ticket.comuna_id is not None
+        and usuario.comuna_id != ticket.comuna_id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Solo puedes aprobar despachos de tu comuna.",
+        )
     try:
         validar_transicion(ticket.estado, "aprobado")
     except TransicionInvalida as exc:
@@ -268,12 +281,25 @@ def subir_foto_despues(
     ticket_id: int,
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
+    usuario: Usuario | None = Depends(requiere("jefe_cuadrilla", "operario_poda")),
     repo: TicketRepository = Depends(get_ticket_repo),
     whatsapp: WhatsAppNotifier = Depends(get_whatsapp_notifier),
 ) -> Ticket:
-    """Sube la foto del después a Supabase Storage y programa su verificación de despeje."""
-    # TODO(#58): validar JWT de Supabase Auth y rol operario_poda / jefe_cuadrilla.
+    """Sube la foto del después a Supabase Storage y programa su verificación de despeje.
+
+    Exige la sesión de Supabase de una cuadrilla de la empresa asignada al ticket (#58).
+    """
     ticket = _get_ticket_or_404(repo, ticket_id)
+    if (
+        usuario is not None
+        and usuario.empresa_id is not None
+        and ticket.empresa_id is not None
+        and usuario.empresa_id != ticket.empresa_id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Solo puedes subir fotos de órdenes asignadas a tu empresa.",
+        )
     if ticket.estado != "despachado":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
