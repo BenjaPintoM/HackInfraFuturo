@@ -9,7 +9,7 @@ returns public.user_role
 language sql
 stable
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
   select role
   from public.profiles
@@ -21,7 +21,7 @@ returns int
 language sql
 stable
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
   select comuna_id
   from public.profiles
@@ -33,16 +33,16 @@ returns int
 language sql
 stable
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
   select empresa_id
   from public.profiles
   where id = auth.uid();
 $$;
 
-revoke all on function public.current_user_role() from public;
-revoke all on function public.current_user_comuna_id() from public;
-revoke all on function public.current_user_empresa_id() from public;
+revoke all on function public.current_user_role() from public, anon;
+revoke all on function public.current_user_comuna_id() from public, anon;
+revoke all on function public.current_user_empresa_id() from public, anon;
 
 grant execute on function public.current_user_role() to authenticated;
 grant execute on function public.current_user_comuna_id() to authenticated;
@@ -65,6 +65,8 @@ create policy profiles_select_own
 -- 4. Políticas en public.reportes_pendientes
 -- Tabla temporal de ingesta WhatsApp: sin acceso directo para anon ni authenticated
 -- (el backend accede mediante service_role)
+revoke all on table public.reportes_pendientes from anon, authenticated;
+
 drop policy if exists reportes_pendientes_deny_all on public.reportes_pendientes;
 create policy reportes_pendientes_deny_all
   on public.reportes_pendientes
@@ -94,34 +96,5 @@ create policy tickets_select_scoped
     )
   );
 
--- Actualizaciones directas desde cliente autenticado acotadas a su ámbito
--- (las transiciones críticas y subidas de evidencia se realizan vía backend con service_role)
+-- Las escrituras en tickets van exclusivamente vía backend con service_role
 drop policy if exists tickets_update_scoped on public.tickets;
-create policy tickets_update_scoped
-  on public.tickets
-  for update
-  to authenticated
-  using (
-    (
-      public.current_user_role() in ('admin_municipal', 'inspector_municipal')
-      and public.current_user_comuna_id() is not null
-      and tickets.comuna_id = public.current_user_comuna_id()
-    )
-    or (
-      public.current_user_role() in ('jefe_cuadrilla', 'operario_poda')
-      and public.current_user_empresa_id() is not null
-      and tickets.empresa_id = public.current_user_empresa_id()
-    )
-  )
-  with check (
-    (
-      public.current_user_role() in ('admin_municipal', 'inspector_municipal')
-      and public.current_user_comuna_id() is not null
-      and tickets.comuna_id = public.current_user_comuna_id()
-    )
-    or (
-      public.current_user_role() in ('jefe_cuadrilla', 'operario_poda')
-      and public.current_user_empresa_id() is not null
-      and tickets.empresa_id = public.current_user_empresa_id()
-    )
-  );
