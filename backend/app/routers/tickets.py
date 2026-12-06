@@ -11,6 +11,7 @@ from app.config import settings
 from app.contrato import Ticket, TicketPublico, TransicionInvalida, validar_transicion
 from app.services.cierre import verificar_y_cerrar
 from app.services.elevenlabs import VoiceDispatcher, get_voice_dispatcher
+from app.services.oficio import ErrorOficio, OficioNoEmitible, emitir_oficio
 from app.services.supabase_client import (
     ConcurrentStateError,
     SupabaseAPIError,
@@ -180,6 +181,28 @@ def aceptar_orden(
 
     background_tasks.add_task(whatsapp.notificar_cuadrilla_despacho, updated)
     return updated
+
+
+@router.post("/{ticket_id}/oficio", response_model=Ticket)
+def regenerar_oficio(
+    ticket_id: int,
+    x_tool_secret: str | None = Header(default=None, alias="X-Tool-Secret"),
+    repo: TicketRepository = Depends(get_ticket_repo),
+) -> Ticket:
+    """(Re)genera el oficio PDF de un ticket `cerrado` y devuelve el ticket con `oficio_url`.
+
+    El oficio se emite solo al cerrar el ticket; esto sirve para reintentar si aquello falló
+    o para regenerarlo tras cambiar la plantilla.
+    """
+    # TODO(#18): validar JWT de Supabase Auth y rol admin_municipal.
+    _verify_tool_secret(x_tool_secret)
+    _get_ticket_or_404(repo, ticket_id)
+    try:
+        return emitir_oficio(ticket_id, repo=repo)
+    except OficioNoEmitible as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except ErrorOficio as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
 
 
 @router.post("/{ticket_id}/foto-despues", response_model=Ticket)

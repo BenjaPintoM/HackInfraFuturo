@@ -41,6 +41,20 @@ Pipeline de IA con un video local (sin Supabase): `python -m app.ia video.mp4 <l
 
 Ambos reciben el mismo prompt y el mismo JSON Schema del contrato. Si todos fallan, el ticket solo se descarta cuando **todos** devolvieron salidas inválidas. Ante falta de saldo, una key inválida o un servicio caído, se queda en `recibido`.
 
+## Oficio PDF (#15)
+
+Cuando la IA confirma el despeje con la foto del después y el ticket pasa a `cerrado`, se emite el oficio de respaldo en segundo plano:
+
+1. Gemini (`GEMINI_TEXT_MODEL`) redacta el párrafo de resumen **solo** con los hechos del ticket; nunca recibe el teléfono del vecino. Si la IA falla, se usa un resumen determinista y el oficio sale igual.
+2. La plantilla `app/templates/oficio.html` (Jinja2) se convierte a PDF con `xhtml2pdf`, que es Python puro y no necesita pango ni cairo en el servidor. El PDF incluye las fotos del antes y del después, la ubicación, el análisis, el riesgo y el pronóstico.
+3. Se sube a `fotos/oficios/<id>.pdf` y la URL queda en `tickets.oficio_url`, que el dashboard muestra como "Oficio PDF".
+
+El encabezado usa `OFICIO_MUNICIPALIDAD`. Para reintentar o regenerar el oficio de un ticket cerrado:
+
+```bash
+curl -X POST http://localhost:8000/api/tickets/42/oficio -H "X-Tool-Secret: $TOOL_SECRET"
+```
+
 ## Respaldo de inicio de sesión (sin SMTP)
 
 Si Supabase alcanza el límite de envíos de correo durante la demo, genera un enlace o código OTP directo con `ADMIN_SECRET`:

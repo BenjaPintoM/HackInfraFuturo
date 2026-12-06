@@ -3,9 +3,9 @@
 El modelo solo describe lo que ve (contrato AnalisisVision). El riesgo lo calcula
 app.ia.riesgo con una fórmula determinista: aquí nunca se le pide un nivel de riesgo.
 
-Proveedores (VISION_PROVIDERS, en orden de preferencia; por defecto "mistral,gemini"):
-- mistral: API propia de Mistral (principal).
-- gemini: endpoint compatible con OpenAI de la Gemini API (respaldo).
+Proveedores (VISION_PROVIDERS, en orden de preferencia; por defecto solo "gemini"):
+- gemini: endpoint compatible con OpenAI de la Gemini API (principal).
+- mistral: API propia de Mistral (opcional, p. ej. VISION_PROVIDERS=mistral,gemini).
 Ambos reciben el mismo prompt y el mismo JSON Schema estricto del contrato. Si uno
 falla se intenta el siguiente; ver analizar_fotogramas para cómo se combinan los errores.
 """

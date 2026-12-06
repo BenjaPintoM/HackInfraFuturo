@@ -5,7 +5,8 @@ Flujo ejecutado en segundo plano tras `POST /api/tickets/{id}/foto-despues`:
 2. Descarga la foto del después (obligatoria) y la del antes (opcional).
 3. Invoca `verificar_despeje` para comparar antes vs. después.
 4. Si `despejado=True` y `confianza >= UMBRAL_CONFIANZA`, cierra el ticket
-   (`despachado` → `cerrado`) con control optimista de estado y avisa al vecino.
+   (`despachado` → `cerrado`) con control optimista de estado, avisa al vecino y
+   emite el oficio PDF de respaldo (#15, app.services.oficio).
 5. En caso contrario mantiene el ticket `despachado` y avisa a la cuadrilla por
    WhatsApp para que suba una nueva foto.
 """
@@ -99,6 +100,7 @@ def _ejecutar_verificacion(
     whatsapp: WhatsAppNotifier,
     verificar: Callable[..., VerificacionDespeje],
     descargar: Callable[[str], bytes],
+    emitir: Callable[..., object] | None,
 ) -> VerificacionDespeje | None:
     try:
         ticket = repo.get_ticket(ticket_id)
@@ -207,6 +209,14 @@ def _ejecutar_verificacion(
             ticket_id,
             resultado.confianza,
         )
+
+        if emitir is None:
+            # Import diferido: app.services.oficio importa descargar_foto de este módulo.
+            from app.services.oficio import emitir_oficio_en_segundo_plano as emitir
+        try:
+            emitir(ticket_id, repo=repo)
+        except Exception as exc:
+            logger.warning("Ticket #%s cerrado, pero falló la emisión del oficio: %s", ticket_id, exc)
         return resultado
 
     phone = _telefono_cuadrilla()
@@ -249,8 +259,9 @@ def verificar_y_cerrar(
     whatsapp: WhatsAppNotifier,
     verificar: Callable[..., VerificacionDespeje] = verificar_despeje,
     descargar: Callable[[str], bytes] = descargar_foto,
+    emitir: Callable[..., object] | None = None,
 ) -> VerificacionDespeje | None:
-    """Verifica la foto del después y cierra el ticket o solicita una nueva foto.
+    """Verifica la foto del después y cierra el ticket (con su oficio) o solicita una nueva foto.
 
     Se ejecuta como tarea en segundo plano: nunca lanza excepciones.
     """
@@ -261,6 +272,7 @@ def verificar_y_cerrar(
             whatsapp=whatsapp,
             verificar=verificar,
             descargar=descargar,
+            emitir=emitir,
         )
     except Exception:
         logger.exception(

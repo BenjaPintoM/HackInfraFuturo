@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     # Gemini (respaldo de visión, cobrado a los créditos de Google Cloud)
     gemini_api_key: str = ""
     gemini_vision_model: str = "gemini-3.5-flash-lite"
+    gemini_text_model: str = "gemini-3.5-flash-lite"  # redacción del resumen del oficio (#15)
+
+    # Oficio PDF (#15)
+    oficio_municipalidad: str = "Ilustre Municipalidad"
 
     # WhatsApp: "meta" (Cloud API, por defecto) o "twilio" (requiere cuenta Twilio pagada)
     whatsapp_provider: str = "meta"

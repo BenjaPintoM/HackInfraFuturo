@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>OFICIO N° {{ numero_oficio }} — Ticket #{{ ticket_id }}</title>
+  <style>
+    @page {
+      size: letter portrait;
+      margin: 1.8cm 2cm;
+    }
+
+    body {
+      font-family: Helvetica, Arial, sans-serif;
+      font-size: 8.8pt;
+      line-height: 1.3;
+      color: #1e293b;
+      margin: 0;
+      padding: 0;
+    }
+
+    a {
+      color: #1d4ed8;
+      text-decoration: underline;
+    }
+
+    .encabezado {
+      width: 100%;
+      border-bottom: 2pt solid #1b365d;
+      padding-bottom: 5pt;
+      margin-bottom: 6pt;
+    }
+
+    .encabezado td {
+      vertical-align: top;
+      border: 0;
+      padding: 0;
+    }
+
+    .muni-nombre {
+      font-size: 11.5pt;
+      font-weight: bold;
+      color: #1b365d;
+      margin: 0 0 2pt 0;
+    }
+
+    .muni-direccion {
+      font-size: 9pt;
+      color: #475569;
+      margin: 0;
+    }
+
+    .oficio-folio-celda {
+      text-align: right;
+    }
+
+    .oficio-folio {
+      font-size: 10.5pt;
+      font-weight: bold;
+      color: #1b365d;
+      margin: 0 0 2pt 0;
+    }
+
+    .oficio-fecha {
+      font-size: 8.8pt;
+      color: #334155;
+      margin: 0;
+    }
+
+    .materia-caja {
+      width: 100%;
+      background-color: #f1f5f9;
+      border-left: 3pt solid #1b365d;
+      margin-bottom: 6pt;
+    }
+
+    .materia-caja td {
+      padding: 5pt 8pt;
+      font-size: 9pt;
+      color: #0f172a;
+      border: 0;
+    }
+
+    .seccion-titulo {
+      font-size: 9pt;
+      font-weight: bold;
+      color: #1b365d;
+      text-transform: uppercase;
+      border-bottom: 1pt solid #cbd5e1;
+      padding-bottom: 1.5pt;
+      margin: 5pt 0 3pt 0;
+      -pdf-keep-with-next: true;
+    }
+
+    .tabla-datos {
+      width: 100%;
+      margin-bottom: 2pt;
+    }
+
+    .tabla-datos td {
+      padding: 2.5pt 5pt;
+      vertical-align: top;
+      border: 0.5pt solid #cbd5e1;
+    }
+
+    .etiqueta {
+      width: 24%;
+      background-color: #f8fafc;
+      font-weight: bold;
+      color: #334155;
+    }
+
+    .valor {
+      width: 76%;
+      color: #0f172a;
+    }
+
+    .etiqueta-cuarto {
+      width: 20%;
+      background-color: #f8fafc;
+      font-weight: bold;
+      color: #334155;
+    }
+
+    .valor-cuarto {
+      width: 30%;
+      color: #0f172a;
+    }
+
+    .riesgo-critico {
+      font-weight: bold;
+      color: #991b1b;
+    }
+
+    .riesgo-medio {
+      font-weight: bold;
+      color: #92400e;
+    }
+
+    .riesgo-bajo {
+      font-weight: bold;
+      color: #166534;
+    }
+
+    .riesgo-nd {
+      font-weight: bold;
+      color: #475569;
+    }
+
+    .nota-explicacion {
+      font-size: 8.3pt;
+      color: #334155;
+      margin: 2pt 0 2pt 0;
+    }
+
+    .tabla-fotos {
+      width: 100%;
+      margin-top: 2pt;
+      margin-bottom: 2pt;
+    }
+
+    .tabla-fotos th {
+      width: 50%;
+      background-color: #f1f5f9;
+      color: #1b365d;
+      font-weight: bold;
+      text-align: center;
+      padding: 3pt 5pt;
+      border: 0.5pt solid #cbd5e1;
+    }
+
+    .tabla-fotos td {
+      width: 50%;
+      text-align: center;
+      vertical-align: middle;
+      padding: 4pt;
+      border: 0.5pt solid #cbd5e1;
+    }
+
+    .foto-img {
+      width: 6.8cm;
+    }
+
+    .foto-vacia {
+      color: #64748b;
+      font-style: italic;
+      padding: 24pt 8pt;
+    }
+
+    .resumen-caja {
+      width: 100%;
+      background-color: #f8fafc;
+      border: 0.5pt solid #cbd5e1;
+      margin-bottom: 4pt;
+    }
+
+    .resumen-caja td {
+      padding: 5pt 8pt;
+      color: #0f172a;
+      border: 0;
+    }
+
+    .pie {
+      width: 100%;
+      border-top: 1pt solid #cbd5e1;
+      margin-top: 4pt;
+      padding-top: 3pt;
+      font-size: 7.8pt;
+      color: #475569;
+    }
+
+    .pie p {
+      margin: 0 0 2pt 0;
+    }
+  </style>
+</head>
+<body>
+  <table class="encabezado" cellspacing="0" cellpadding="0">
+    <tr>
+      <td style="width: 62%;">
+        <p class="muni-nombre">{{ municipalidad }}</p>
+        <p class="muni-direccion">Dirección de Aseo y Ornato</p>
+      </td>
+      <td class="oficio-folio-celda" style="width: 38%;">
+        <p class="oficio-folio">OFICIO N° {{ numero_oficio }}</p>
+        <p class="oficio-fecha">{{ fecha_emision }}</p>
+      </td>
+    </tr>
+  </table>
+
+  <table class="materia-caja" cellspacing="0" cellpadding="0">
+    <tr>
+      <td><strong>MAT.:</strong> Respaldo de poda preventiva junto a tendido eléctrico — Ticket #{{ ticket_id }}</td>
+    </tr>
+  </table>
+
+  <div class="seccion-titulo">1. Antecedentes del reporte</div>
+  <table class="tabla-datos" cellspacing="0" cellpadding="0">
+    <tr>
+      <td class="etiqueta-cuarto">Fecha y hora</td>
+      <td class="valor-cuarto">{{ fecha_reporte }} (hora de Chile)</td>
+      <td class="etiqueta-cuarto">Canal de ingreso</td>
+      <td class="valor-cuarto">{{ canal }}</td>
+    </tr>
+    <tr>
+      <td class="etiqueta-cuarto">Dirección</td>
+      <td colspan="3" style="width: 80%;">{{ direccion }}</td>
+    </tr>
+    <tr>
+      <td class="etiqueta-cuarto">Coordenadas</td>
+      <td colspan="3" style="width: 80%;">
+        {{ coordenadas }} —
+        <a href="{{ url_mapa }}">Ver en OpenStreetMap</a>
+      </td>
+    </tr>
+  </table>
+
+  <div class="seccion-titulo">2. Evaluación técnica y clasificación de riesgo</div>
+  <table class="tabla-datos" cellspacing="0" cellpadding="0">
+    {% if analisis %}
+    <tr>
+      <td class="etiqueta-cuarto">Contacto con tendido</td>
+      <td class="valor-cuarto">{{ analisis.contacto }}</td>
+      <td class="etiqueta-cuarto">Tipo de línea</td>
+      <td class="valor-cuarto">{{ analisis.tipo_linea }}</td>
+    </tr>
+    <tr>
+      <td class="etiqueta-cuarto">Densidad de follaje</td>
+      <td class="valor-cuarto">{{ analisis.follaje }}</td>
+      <td class="etiqueta-cuarto">Confianza del análisis</td>
+      <td class="valor-cuarto">{{ analisis.confianza }}</td>
+    </tr>
+    <tr>
+      <td class="etiqueta-cuarto">Descripción visual</td>
+      <td colspan="3" style="width: 80%;">{{ analisis.descripcion }}</td>
+    </tr>
+    {% else %}
+    <tr>
+      <td class="etiqueta-cuarto">Evaluación visual</td>
+      <td colspan="3" style="width: 80%;">No disponible</td>
+    </tr>
+    {% endif %}
+    <tr>
+      <td class="etiqueta-cuarto">Nivel de riesgo</td>
+      <td class="valor-cuarto"><span class="{{ clase_riesgo }}">{{ nivel_riesgo }}</span></td>
+      <td class="etiqueta-cuarto">Jurisdicción</td>
+      <td class="valor-cuarto">{{ jurisdiccion }}</td>
+    </tr>
+    {% if riesgo_detalle %}
+    <tr>
+      <td class="etiqueta-cuarto">Índice de riesgo</td>
+      <td class="valor-cuarto">{{ riesgo_detalle.indice }}</td>
+      <td class="etiqueta-cuarto">Factores de cálculo</td>
+      <td class="valor-cuarto">
+        Visual {{ riesgo_detalle.puntaje_visual }} ·
+        Viento {{ riesgo_detalle.factor_viento }} ·
+        Lluvia {{ riesgo_detalle.factor_lluvia }}
+      </td>
+    </tr>
+    {% else %}
+    <tr>
+      <td class="etiqueta-cuarto">Índice y factores</td>
+      <td colspan="3" style="width: 80%;">No disponible</td>
+    </tr>
+    {% endif %}
+  </table>
+  {% if explicacion_riesgo %}
+  <p class="nota-explicacion">{{ explicacion_riesgo }}</p>
+  {% endif %}
+
+  <div class="seccion-titulo">3. Condiciones meteorológicas</div>
+  <table class="tabla-datos" cellspacing="0" cellpadding="0">
+    {% if clima %}
+    <tr>
+      <td class="etiqueta-cuarto">Ráfaga máxima</td>
+      <td class="valor-cuarto">{{ clima.rafaga_max }} ({{ clima.hora_rafaga_max }})</td>
+      <td class="etiqueta-cuarto">Precipitación total</td>
+      <td class="valor-cuarto">{{ clima.precipitacion }}</td>
+    </tr>
+    <tr>
+      <td class="etiqueta-cuarto">Horizonte y fuente</td>
+      <td class="valor-cuarto">{{ clima.horizonte }} — {{ clima.fuente }}</td>
+      <td class="etiqueta-cuarto">Consultado en</td>
+      <td class="valor-cuarto">{{ clima.consultado_en }} (hora de Chile)</td>
+    </tr>
+    {% else %}
+    <tr>
+      <td class="etiqueta">Pronóstico meteorológico</td>
+      <td class="valor">No disponible</td>
+    </tr>
+    {% endif %}
+  </table>
+
+  <div class="seccion-titulo">4. Intervención y registro fotográfico</div>
+  <table class="tabla-datos" cellspacing="0" cellpadding="0">
+    <tr>
+      <td class="etiqueta-cuarto">Estado del ticket</td>
+      <td class="valor-cuarto"><strong>{{ estado }}</strong></td>
+      <td class="etiqueta-cuarto">Empresa contratista</td>
+      <td class="valor-cuarto">{{ empresa }}</td>
+    </tr>
+    <tr>
+      <td class="etiqueta-cuarto">Fecha de cierre</td>
+      <td colspan="3" style="width: 80%;">{{ fecha_cierre }}{% if fecha_cierre != "Pendiente" %} (hora de Chile){% endif %}</td>
+    </tr>
+  </table>
+
+  <table class="tabla-fotos" cellspacing="0" cellpadding="0">
+    <tr>
+      <th>Antes</th>
+      <th>Después</th>
+    </tr>
+    <tr>
+      <td>
+        {% if foto_antes_uri %}
+        <img class="foto-img" src="{{ foto_antes_uri }}" alt="Fotografía antes de la intervención">
+        {% else %}
+        <div class="foto-vacia">Fotografía no disponible</div>
+        {% endif %}
+      </td>
+      <td>
+        {% if foto_despues_uri %}
+        <img class="foto-img" src="{{ foto_despues_uri }}" alt="Fotografía después de la intervención">
+        {% else %}
+        <div class="foto-vacia">Fotografía no disponible</div>
+        {% endif %}
+      </td>
+    </tr>
+  </table>
+
+  <div class="seccion-titulo">5. Resumen de respaldo</div>
+  <table class="resumen-caja" cellspacing="0" cellpadding="0">
+    <tr>
+      <td>
+        {% for linea in resumen_lineas %}{{ linea }}{% if not loop.last %}<br>{% endif %}{% endfor %}
+      </td>
+    </tr>
+  </table>
+
+  <div class="pie">
+    <p>Documento generado automáticamente por GuardaRed a partir del reporte ciudadano, el análisis de imágenes con IA y el pronóstico de Open-Meteo.{% if url_seguimiento %} Seguimiento público: <a href="{{ url_seguimiento }}">{{ url_seguimiento }}</a>{% endif %}</p>
+  </div>
+</body>
+</html>
