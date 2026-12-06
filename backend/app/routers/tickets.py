@@ -16,6 +16,7 @@ from app.services.supabase_client import (
     TicketRepository,
     get_ticket_repo,
 )
+from app.services.whatsapp import WhatsAppNotifier, get_whatsapp_notifier
 
 router = APIRouter(prefix="/api/tickets", tags=["tickets"])
 
@@ -129,13 +130,16 @@ def reintentar_llamada_despacho(
 @router.post("/{ticket_id}/aceptar-orden", response_model=Ticket)
 def aceptar_orden(
     ticket_id: int,
+    background_tasks: BackgroundTasks,
     body: AceptarOrdenRequest | None = None,
     x_tool_secret: str | None = Header(default=None, alias="X-Tool-Secret"),
     repo: TicketRepository = Depends(get_ticket_repo),
+    whatsapp: WhatsAppNotifier = Depends(get_whatsapp_notifier),
 ) -> Ticket:
     """Registra la respuesta del jefe de cuadrilla (tool `aceptar_orden` de ElevenLabs).
 
-    Si `aceptado=True`, pasa de `aprobado` a `despachado` y asigna `empresa_id`.
+    Si `aceptado=True`, pasa de `aprobado` a `despachado`, asigna `empresa_id` y
+    envía por WhatsApp la orden con ruta a Google Maps a la cuadrilla.
     Si `aceptado=False`, mantiene el ticket en `aprobado` para poder reintentar la llamada.
     """
     _verify_tool_secret(x_tool_secret)
@@ -163,7 +167,7 @@ def aceptar_orden(
         )
 
     try:
-        return repo.update_ticket(
+        updated = repo.update_ticket(
             ticket_id,
             {"estado": "despachado", "empresa_id": empresa_id},
             expected_estado=ticket.estado,
@@ -172,6 +176,9 @@ def aceptar_orden(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except SupabaseAPIError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+
+    background_tasks.add_task(whatsapp.notificar_cuadrilla_despacho, updated)
+    return updated
 
 
 @router.post("/{ticket_id}/foto-despues", response_model=Ticket)
