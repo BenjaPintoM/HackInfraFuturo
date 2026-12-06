@@ -1,0 +1,9 @@
+{
+  "escena_valida": true,
+  "contacto": "contacto",
+  "tipo_linea": "media_tension",
+  "follaje": "denso",
+  "confianza": 0.86,
+  "descripcion": "Rama de aromo apoyada sobre línea de media tensión",
+  "fotograma_principal": 1
+}

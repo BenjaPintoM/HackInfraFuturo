@@ -1,0 +1,19 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --color-brand: #0057ff;
+  --color-brand-hover: #0044cc;
+  --color-navy: #0b1220;
+  --color-whatsapp: #15803d;
+  --color-riesgo-bajo: #16a34a;
+  --color-riesgo-medio: #f59e0b;
+  --color-riesgo-critico: #dc2626;
+  --color-background: #f8fafc;
+  --color-ink: #0f172a;
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-ink);
+}
