@@ -72,6 +72,6 @@ def test_fotograma_principal_fuera_de_rango_se_corrige():
 
 
 def test_sin_api_key(monkeypatch):
-    monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
+    monkeypatch.setattr("app.ia.vision.settings.mistral_api_key", "")
     with pytest.raises(ErrorConfiguracion, match="MISTRAL_API_KEY"):
         analizar_fotogramas(FOTOS)

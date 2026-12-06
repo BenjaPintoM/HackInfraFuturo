@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import base64
 import json
-import os
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -16,11 +15,11 @@ from typing import Any
 import httpx
 from pydantic import ValidationError
 
+from app.config import settings
 from app.contrato import AnalisisVision
 from app.ia.frames import Fotograma
 
-URL_MISTRAL = os.getenv("MISTRAL_BASE_URL", "https://api.mistral.ai/v1") + "/chat/completions"
-MODELO_POR_DEFECTO = "mistral-medium-latest"  # multimodal; se cambia con MISTRAL_MODEL
+URL_MISTRAL = "https://api.mistral.ai/v1/chat/completions"
 TIMEOUT_S = 45
 _SCHEMA_PATH = Path(__file__).resolve().parents[3] / "contracts" / "contrato.schema.json"
 
@@ -122,10 +121,10 @@ def analizar_fotogramas(
     """Llama a Mistral y devuelve un AnalisisVision válido. Reintenta 1 vez ante cualquier falla."""
     if not fotogramas:
         raise ErrorVision("No hay fotogramas para analizar")
-    api_key = api_key or os.getenv("MISTRAL_API_KEY")
+    api_key = api_key or settings.mistral_api_key
     if not api_key:
         raise ErrorConfiguracion("Falta MISTRAL_API_KEY")
-    payload = construir_payload(fotogramas, modelo or os.getenv("MISTRAL_MODEL", MODELO_POR_DEFECTO))
+    payload = construir_payload(fotogramas, modelo or settings.mistral_vision_model)
     cliente = http or httpx.Client(timeout=TIMEOUT_S)
     ultimo_error: Exception | None = None
     try:

@@ -1,7 +1,7 @@
-"""Prueba el pipeline con un video local, sin Supabase.
+"""Prueba el pipeline con un video local, sin Supabase (lee MISTRAL_API_KEY del .env).
 
     cd backend
-    MISTRAL_API_KEY=... python -m app.ia ruta/al/video.mp4 -38.7359 -72.5904 [--guardar-fotos carpeta/]
+    python -m app.ia ruta/al/video.mp4 -38.7359 -72.5904 [--guardar-fotos carpeta/]
 """
 
 import argparse
