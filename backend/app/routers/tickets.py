@@ -1,0 +1,196 @@
+"""Endpoints REST de tickets para el frontend, el agente de voz y la cuadrilla."""
+
+from __future__ import annotations
+
+import hmac
+
+from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile, status
+from pydantic import BaseModel, Field
+
+from app.config import settings
+from app.contrato import Ticket, TicketPublico, TransicionInvalida, validar_transicion
+from app.services.supabase_client import (
+    ConcurrentStateError,
+    SupabaseAPIError,
+    TicketRepository,
+    get_ticket_repo,
+)
+
+router = APIRouter(prefix="/api/tickets", tags=["tickets"])
+
+MAX_IMAGE_BYTES = 10 * 1024 * 1024  # 10 MB
+
+
+class AceptarOrdenRequest(BaseModel):
+    aceptado: bool = True
+    empresa_id: int | None = Field(default=None, ge=1)
+
+
+def _detect_image_format(data: bytes) -> tuple[str, str] | None:
+    """Detecta el formato real de imagen a partir de sus magic bytes."""
+    if data.startswith(b"\xff\xd8\xff"):
+        return ("image/jpeg", "jpg")
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ("image/png", "png")
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ("image/webp", "webp")
+    return None
+
+
+def _get_ticket_or_404(repo: TicketRepository, ticket_id: int) -> Ticket:
+    try:
+        ticket = repo.get_ticket(ticket_id)
+    except SupabaseAPIError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+
+    if ticket is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No encontramos el ticket #{ticket_id}.",
+        )
+    return ticket
+
+
+def _verify_tool_secret(x_tool_secret: str | None) -> None:
+    expected = settings.tool_secret
+    if not expected:
+        return
+    if not x_tool_secret or not hmac.compare_digest(x_tool_secret, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Header X-Tool-Secret inválido o ausente.",
+        )
+
+
+@router.get("/{ticket_id}/publico", response_model=TicketPublico)
+def obtener_ticket_publico(
+    ticket_id: int,
+    repo: TicketRepository = Depends(get_ticket_repo),
+) -> TicketPublico:
+    """Devuelve la vista pública del ticket (sin teléfono ni análisis interno)."""
+    ticket = _get_ticket_or_404(repo, ticket_id)
+    return ticket.a_publico()
+
+
+@router.post("/{ticket_id}/aprobar", response_model=Ticket)
+def aprobar_despacho(
+    ticket_id: int,
+    repo: TicketRepository = Depends(get_ticket_repo),
+) -> Ticket:
+    """Aprueba el despacho municipal: pasa el ticket de `analizado` a `aprobado`."""
+    # TODO(#18): validar JWT de Supabase Auth y rol admin_municipal.
+    ticket = _get_ticket_or_404(repo, ticket_id)
+    try:
+        validar_transicion(ticket.estado, "aprobado")
+    except TransicionInvalida as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+    try:
+        return repo.update_ticket(
+            ticket_id,
+            {"estado": "aprobado"},
+            expected_estado=ticket.estado,
+        )
+    except ConcurrentStateError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except SupabaseAPIError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+
+
+@router.post("/{ticket_id}/aceptar-orden", response_model=Ticket)
+def aceptar_orden(
+    ticket_id: int,
+    body: AceptarOrdenRequest | None = None,
+    x_tool_secret: str | None = Header(default=None, alias="X-Tool-Secret"),
+    repo: TicketRepository = Depends(get_ticket_repo),
+) -> Ticket:
+    """Registra la respuesta del jefe de cuadrilla (tool `aceptar_orden` de ElevenLabs).
+
+    Si `aceptado=True`, pasa de `aprobado` a `despachado` y asigna `empresa_id`.
+    Si `aceptado=False`, mantiene el ticket en `aprobado` para poder reintentar la llamada.
+    """
+    _verify_tool_secret(x_tool_secret)
+    payload = body or AceptarOrdenRequest()
+    ticket = _get_ticket_or_404(repo, ticket_id)
+
+    if not payload.aceptado:
+        if ticket.estado != "aprobado":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"El ticket está en estado '{ticket.estado}', no en 'aprobado'.",
+            )
+        return ticket
+
+    try:
+        validar_transicion(ticket.estado, "despachado")
+    except TransicionInvalida as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+    empresa_id = payload.empresa_id or ticket.empresa_id
+    if empresa_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Debes indicar `empresa_id` al aceptar una orden sin empresa asignada.",
+        )
+
+    try:
+        return repo.update_ticket(
+            ticket_id,
+            {"estado": "despachado", "empresa_id": empresa_id},
+            expected_estado=ticket.estado,
+        )
+    except ConcurrentStateError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except SupabaseAPIError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+
+
+@router.post("/{ticket_id}/foto-despues", response_model=Ticket)
+def subir_foto_despues(
+    ticket_id: int,
+    file: UploadFile = File(...),
+    repo: TicketRepository = Depends(get_ticket_repo),
+) -> Ticket:
+    """Sube la foto del después a Supabase Storage y la asocia al ticket despachado."""
+    # TODO(#18): validar JWT de Supabase Auth y rol operario_poda / jefe_cuadrilla.
+    ticket = _get_ticket_or_404(repo, ticket_id)
+    if ticket.estado != "despachado":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Solo se puede subir la foto del después en estado 'despachado' "
+                f"(estado actual: '{ticket.estado}')."
+            ),
+        )
+
+    content = file.file.read(MAX_IMAGE_BYTES + 1)
+    if not content:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El archivo de imagen está vacío.",
+        )
+    if len(content) > MAX_IMAGE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="La imagen supera el límite de 10 MB.",
+        )
+
+    detected = _detect_image_format(content)
+    if detected is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Archivo inválido. Sube una imagen real en formato JPG, PNG o WebP.",
+        )
+
+    content_type, ext = detected
+    try:
+        foto_url = repo.upload_foto_despues(ticket_id, content, content_type, ext)
+        return repo.update_ticket(
+            ticket_id,
+            {"foto_despues_url": foto_url},
+            expected_estado="despachado",
+        )
+    except ConcurrentStateError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except SupabaseAPIError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc

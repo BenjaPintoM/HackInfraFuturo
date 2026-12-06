@@ -1,0 +1,282 @@
+"""Tests para los endpoints REST de /api/tickets (issue #7)."""
+
+from __future__ import annotations
+
+import inspect
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import settings
+from app.contrato import EstadoTicket, Ticket
+from app.main import app
+from app.routers.tickets import MAX_IMAGE_BYTES, subir_foto_despues
+from app.services.supabase_client import ConcurrentStateError, get_ticket_repo
+
+EJEMPLOS_DIR = Path(__file__).resolve().parents[2] / "contracts" / "ejemplos"
+
+FAKE_JPEG = b"\xff\xd8\xff\xe0fake-jpeg-bytes"
+FAKE_PNG = b"\x89PNG\r\n\x1a\nfake-png-bytes"
+FAKE_WEBP = b"RIFF\x00\x00\x00\x00WEBPfake-webp"
+
+
+class InMemoryTicketRepo:
+    def __init__(self, tickets: list[Ticket]) -> None:
+        self.tickets: dict[int, Ticket] = {t.id: t for t in tickets}
+        self.uploads: list[tuple[int, str, str, int]] = []
+        self.force_concurrent_conflict = False
+
+    def get_ticket(self, ticket_id: int) -> Ticket | None:
+        return self.tickets.get(ticket_id)
+
+    def update_ticket(
+        self,
+        ticket_id: int,
+        fields: dict[str, Any],
+        expected_estado: EstadoTicket | None = None,
+    ) -> Ticket:
+        if self.force_concurrent_conflict:
+            raise ConcurrentStateError("Conflicto concurrente simulado")
+        current = self.tickets[ticket_id].model_dump()
+        if expected_estado is not None and current["estado"] != expected_estado:
+            raise ConcurrentStateError(
+                f"El ticket #{ticket_id} ya no está en estado '{expected_estado}'."
+            )
+        current.update(fields)
+        current["updated_at"] = datetime.now(timezone.utc)
+        updated = Ticket.model_validate(current)
+        self.tickets[ticket_id] = updated
+        return updated
+
+    def upload_foto_despues(
+        self,
+        ticket_id: int,
+        content: bytes,
+        content_type: str,
+        ext: str,
+    ) -> str:
+        self.uploads.append((ticket_id, content_type, ext, len(content)))
+        return f"https://example.supabase.co/storage/v1/object/public/fotos/despues/{ticket_id}.{ext}?v=123456"
+
+
+def _load_ticket(filename: str) -> Ticket:
+    raw = json.loads((EJEMPLOS_DIR / filename).read_text(encoding="utf-8"))
+    return Ticket.model_validate(raw)
+
+
+@pytest.fixture
+def repo() -> InMemoryTicketRepo:
+    critico = _load_ticket("ticket_critico.json")  # id=42, estado=analizado, empresa_id=None
+    recibido = _load_ticket("ticket_recibido.json")
+    recibido_data = recibido.model_dump()
+    recibido_data["id"] = 10
+    recibido = Ticket.model_validate(recibido_data)
+    return InMemoryTicketRepo([critico, recibido])
+
+
+@pytest.fixture
+def client(repo: InMemoryTicketRepo, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(settings, "tool_secret", "")
+    app.dependency_overrides[get_ticket_repo] = lambda: repo
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def test_subir_foto_despues_es_funcion_sincrona():
+    assert not inspect.iscoroutinefunction(subir_foto_despues)
+
+
+def test_sin_config_supabase_responde_503(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(settings, "supabase_url", "")
+    monkeypatch.setattr(settings, "supabase_service_role_key", "")
+    app.dependency_overrides.clear()
+    raw_client = TestClient(app)
+    resp = raw_client.get("/api/tickets/1/publico")
+    assert resp.status_code == 503
+
+
+def test_get_ticket_publico_sin_datos_personales(client: TestClient):
+    resp = client.get("/api/tickets/42/publico")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["id"] == 42
+    assert data["estado"] == "analizado"
+    assert data["riesgo"] == "critico"
+    assert data["direccion"] == "Av. Los Aromos 1234, Temuco"
+    assert "reporter_phone" not in data
+    assert "analisis" not in data
+    assert "clima" not in data
+
+
+def test_get_ticket_publico_404(client: TestClient):
+    resp = client.get("/api/tickets/9999/publico")
+    assert resp.status_code == 404
+
+
+def test_aprobar_despacho_ok(client: TestClient):
+    resp = client.post("/api/tickets/42/aprobar")
+    assert resp.status_code == 200
+    assert resp.json()["estado"] == "aprobado"
+
+
+def test_aprobar_despacho_transicion_invalida_409(client: TestClient):
+    resp = client.post("/api/tickets/10/aprobar")
+    assert resp.status_code == 409
+
+
+def test_aprobar_despacho_conflicto_concurrente_409(
+    client: TestClient, repo: InMemoryTicketRepo
+):
+    repo.force_concurrent_conflict = True
+    resp = client.post("/api/tickets/42/aprobar")
+    assert resp.status_code == 409
+
+
+def test_aceptar_orden_requiere_empresa_id_422(client: TestClient):
+    assert client.post("/api/tickets/42/aprobar").status_code == 200
+    resp = client.post("/api/tickets/42/aceptar-orden", json={"aceptado": True})
+    assert resp.status_code == 422
+
+
+def test_aceptar_orden_ok_y_rechazo(client: TestClient):
+    assert client.post("/api/tickets/42/aprobar").status_code == 200
+
+    # Si rechaza, sigue en aprobado
+    resp_rej = client.post("/api/tickets/42/aceptar-orden", json={"aceptado": False})
+    assert resp_rej.status_code == 200
+    assert resp_rej.json()["estado"] == "aprobado"
+
+    # Si acepta, pasa a despachado y asigna empresa_id
+    resp_ok = client.post(
+        "/api/tickets/42/aceptar-orden",
+        json={"aceptado": True, "empresa_id": 3},
+    )
+    assert resp_ok.status_code == 200
+    body = resp_ok.json()
+    assert body["estado"] == "despachado"
+    assert body["empresa_id"] == 3
+
+
+def test_aceptar_orden_valida_tool_secret(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(settings, "tool_secret", "secreto-demo")
+    assert client.post("/api/tickets/42/aprobar").status_code == 200
+
+    # Sin header -> 401
+    assert (
+        client.post("/api/tickets/42/aceptar-orden", json={"empresa_id": 2}).status_code
+        == 401
+    )
+    # Header incorrecto -> 401
+    assert (
+        client.post(
+            "/api/tickets/42/aceptar-orden",
+            json={"empresa_id": 2},
+            headers={"X-Tool-Secret": "malo"},
+        ).status_code
+        == 401
+    )
+    # Header correcto -> 200
+    resp = client.post(
+        "/api/tickets/42/aceptar-orden",
+        json={"empresa_id": 2},
+        headers={"X-Tool-Secret": "secreto-demo"},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["estado"] == "despachado"
+
+
+def test_aceptar_orden_desde_estado_invalido_409(client: TestClient):
+    resp = client.post(
+        "/api/tickets/42/aceptar-orden",
+        json={"aceptado": True, "empresa_id": 1},
+    )
+    assert resp.status_code == 409
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected_ext"),
+    [
+        (FAKE_JPEG, "jpg"),
+        (FAKE_PNG, "png"),
+        (FAKE_WEBP, "webp"),
+    ],
+)
+def test_subir_foto_despues_ok_por_magic_bytes(
+    client: TestClient,
+    repo: InMemoryTicketRepo,
+    payload: bytes,
+    expected_ext: str,
+):
+    assert client.post("/api/tickets/42/aprobar").status_code == 200
+    assert (
+        client.post("/api/tickets/42/aceptar-orden", json={"empresa_id": 1}).status_code
+        == 200
+    )
+
+    resp = client.post(
+        "/api/tickets/42/foto-despues",
+        files={"file": ("despues.bin", payload, "application/octet-stream")},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["estado"] == "despachado"
+    assert f"/fotos/despues/42.{expected_ext}?v=" in data["foto_despues_url"]
+    assert len(repo.uploads) == 1
+
+
+def test_subir_foto_despues_estado_invalido_409(client: TestClient):
+    resp = client.post(
+        "/api/tickets/42/foto-despues",
+        files={"file": ("despues.jpg", FAKE_JPEG, "image/jpeg")},
+    )
+    assert resp.status_code == 409
+
+
+def test_subir_foto_despues_magic_bytes_invalidos_400(client: TestClient):
+    assert client.post("/api/tickets/42/aprobar").status_code == 200
+    assert (
+        client.post("/api/tickets/42/aceptar-orden", json={"empresa_id": 1}).status_code
+        == 200
+    )
+
+    # Dice ser image/jpeg pero contiene texto plano
+    resp = client.post(
+        "/api/tickets/42/foto-despues",
+        files={"file": ("falso.jpg", b"no soy una imagen", "image/jpeg")},
+    )
+    assert resp.status_code == 400
+
+
+def test_subir_foto_despues_vacia_400(client: TestClient):
+    assert client.post("/api/tickets/42/aprobar").status_code == 200
+    assert (
+        client.post("/api/tickets/42/aceptar-orden", json={"empresa_id": 1}).status_code
+        == 200
+    )
+
+    resp = client.post(
+        "/api/tickets/42/foto-despues",
+        files={"file": ("despues.png", b"", "image/png")},
+    )
+    assert resp.status_code == 400
+
+
+def test_subir_foto_despues_supera_limite_413(client: TestClient):
+    assert client.post("/api/tickets/42/aprobar").status_code == 200
+    assert (
+        client.post("/api/tickets/42/aceptar-orden", json={"empresa_id": 1}).status_code
+        == 200
+    )
+
+    oversized = FAKE_JPEG + (b"0" * MAX_IMAGE_BYTES)
+    resp = client.post(
+        "/api/tickets/42/foto-despues",
+        files={"file": ("grande.jpg", oversized, "image/jpeg")},
+    )
+    assert resp.status_code == 413
