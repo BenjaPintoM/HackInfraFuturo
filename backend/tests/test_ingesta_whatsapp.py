@@ -81,7 +81,8 @@ def test_video_y_luego_ubicacion_crea_ticket(entorno):
     assert repo.tickets == [{"reporter_phone": TEL, "lat": -38.7359, "lng": -72.5904,
                              "direccion": "Av. Los Aromos 1234, Temuco", "comuna_id": 1, "estado": "recibido"}]
     assert "Av. Los Aromos 1234, Temuco" in respuestas[-1] and "Ticket #1" in respuestas[-1]
-    assert repo.filas == {}  # se limpia el pendiente
+    assert TEL not in repo.filas  # se limpia el pendiente del vecino
+    assert repo.filas["ticket:1"].video_url == "wa-media:MEDIA1"  # referencia guardada (#59)
     assert analizados == [(1, "MEDIA1")]
 
 

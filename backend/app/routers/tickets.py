@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
 
@@ -13,11 +15,14 @@ from app.services.elevenlabs import (
     VoiceDispatcher,
     get_voice_dispatcher,
 )
+from app.services.ingesta_whatsapp import analizar_ticket, obtener_media_id_ticket
 from app.services.oficio import ErrorOficio, OficioNoEmitible, emitir_oficio
+from app.services.reportes import ReportesRepo, get_reportes_repo
 from app.services.sesion import Usuario, requiere
 from app.services.supabase_client import (
     ConcurrentStateError,
     SupabaseAPIError,
+    SupabaseConfigError,
     TicketRepository,
     get_ticket_repo,
 )
@@ -56,6 +61,20 @@ def _get_ticket_or_404(repo: TicketRepository, ticket_id: int) -> Ticket:
             detail=f"No encontramos el ticket #{ticket_id}.",
         )
     return ticket
+
+
+def _get_reportes_repo_dep() -> ReportesRepo:
+    try:
+        return get_reportes_repo()
+    except SupabaseConfigError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+
+
+def get_analizador_ticket() -> Callable[..., None]:
+    return analizar_ticket
 
 
 @router.get("/{ticket_id}/publico", response_model=TicketPublico)
@@ -286,3 +305,47 @@ def subir_foto_despues(
 
     background_tasks.add_task(verificar_y_cerrar, ticket_id, repo=repo, whatsapp=whatsapp)
     return updated
+
+
+@router.post("/{ticket_id}/analizar", status_code=status.HTTP_202_ACCEPTED)
+def reintentar_analisis(
+    ticket_id: int,
+    background_tasks: BackgroundTasks,
+    _usuario: Usuario | None = Depends(requiere("admin_municipal", "inspector_municipal")),
+    repo: TicketRepository = Depends(get_ticket_repo),
+    reportes: ReportesRepo = Depends(_get_reportes_repo_dep),
+    analizador: Callable[..., None] = Depends(get_analizador_ticket),
+) -> dict[str, object]:
+    """Reintenta el pipeline de visión y clima para un ticket atascado en `recibido` (#59)."""
+    ticket = _get_ticket_or_404(repo, ticket_id)
+    if ticket.estado != "recibido":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Solo se puede reintentar el análisis para tickets en estado 'recibido' "
+                f"(estado actual: '{ticket.estado}')."
+            ),
+        )
+
+    try:
+        media_id = obtener_media_id_ticket(reportes, ticket_id)
+    except SupabaseAPIError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+
+    if not media_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "No hay un video disponible para reintentar el análisis de este ticket "
+                "(puede haber expirado o no haber llegado por WhatsApp)."
+            ),
+        )
+
+    background_tasks.add_task(
+        analizador,
+        ticket,
+        media_id,
+        reportes=reportes,
+        notificar_demora=False,
+    )
+    return {"ticket_id": ticket.id, "queued": True, "estado": ticket.estado}
