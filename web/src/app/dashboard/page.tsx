@@ -27,7 +27,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const USAR_DEMO_FALLBACK = process.env.NEXT_PUBLIC_DEMO_FALLBACK === "1";
 
 const COLUMNAS_DASHBOARD =
-  "id, estado, riesgo, jurisdiccion, direccion, lat, lng, foto_antes_url, foto_despues_url, analisis, clima, oficio_url, orden_url, created_at, updated_at";
+  "id, estado, riesgo, jurisdiccion, direccion, lat, lng, foto_antes_url, foto_despues_url, analisis, clima, oficio_url, comuna_id, riesgo_detalle, empresa_id, orden_url, created_at, updated_at";
 
 async function cargarEjemplosFallback(): Promise<Ticket[]> {
   const [critico, bajo, recibido] = await Promise.all([
@@ -157,7 +157,7 @@ export default function DashboardComunalPage() {
         return;
       }
 
-      const lista = (data ?? []) as Ticket[];
+      const lista = (data ?? []) as unknown as Ticket[];
       if (lista.length === 0) {
         await activarFallback();
       } else {
