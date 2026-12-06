@@ -1,13 +1,21 @@
-"""Análisis de visión con Mistral sobre los fotogramas más nítidos.
+"""Análisis de visión sobre los fotogramas más nítidos, con proveedores en cascada.
 
-Mistral solo describe lo que ve (contrato AnalisisVision). El riesgo lo calcula
+El modelo solo describe lo que ve (contrato AnalisisVision). El riesgo lo calcula
 app.ia.riesgo con una fórmula determinista: aquí nunca se le pide un nivel de riesgo.
+
+Proveedores (VISION_PROVIDERS, en orden de preferencia; por defecto "mistral,gemini"):
+- mistral: API propia de Mistral (principal).
+- gemini: endpoint compatible con OpenAI de la Gemini API (respaldo).
+Ambos reciben el mismo prompt y el mismo JSON Schema estricto del contrato. Si uno
+falla se intenta el siguiente; ver analizar_fotogramas para cómo se combinan los errores.
 """
 
 from __future__ import annotations
 
 import base64
 import json
+import logging
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -19,8 +27,11 @@ from app.config import settings
 from app.contrato import AnalisisVision
 from app.ia.frames import Fotograma
 
+log = logging.getLogger(__name__)
+
 URL_MISTRAL = "https://api.mistral.ai/v1/chat/completions"
-TIMEOUT_S = 45
+URL_GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+TIMEOUT_S = 20  # por intento; con respaldo disponible no se reintenta (ver analizar_fotogramas)
 _SCHEMA_PATH = Path(__file__).resolve().parents[3] / "contracts" / "contrato.schema.json"
 
 PROMPT_SISTEMA = """\
@@ -50,7 +61,7 @@ Responde únicamente con el JSON pedido."""
 
 
 class ErrorVision(RuntimeError):
-    """Mistral respondió, pero su salida no cumple el contrato (tras el reintento): el ticket se descarta."""
+    """Todos los proveedores respondieron, pero con salidas que no cumplen el contrato: el ticket se descarta."""
 
 
 class ErrorConfiguracion(RuntimeError):
@@ -58,17 +69,19 @@ class ErrorConfiguracion(RuntimeError):
 
 
 class ErrorServicioIA(RuntimeError):
-    """Mistral caído, lento o con rate limit (tras el reintento): el ticket queda 'recibido' para reintentar."""
+    """Proveedor caído, lento o con rate limit (tras el reintento): el ticket queda 'recibido' para reintentar."""
 
 
 # Estos códigos no se arreglan reintentando: 400 payload/schema rechazado, 401 key inválida,
 # 402 sin saldo, 403 sin permiso, 404 modelo inexistente, 422 parámetros inválidos.
 ERRORES_CONFIGURACION = {400, 401, 402, 403, 404, 422}
+# Estos sí pueden resolverse reintentando: 408 timeout del servidor, 429 rate limit (más los 5xx).
+ERRORES_TRANSITORIOS = {408, 429}
 
 
 @cache
 def schema_analisis() -> dict[str, Any]:
-    """$defs.AnalisisVision del contrato con los $ref resueltos (Mistral no sigue $ref)."""
+    """$defs.AnalisisVision del contrato con los $ref resueltos (los proveedores no siguen $ref)."""
     raiz = json.loads(_SCHEMA_PATH.read_text())
     defs = raiz["$defs"]
 
@@ -84,17 +97,42 @@ def schema_analisis() -> dict[str, Any]:
     return resolver(defs["AnalisisVision"])
 
 
-def _imagen(jpeg: bytes) -> dict[str, str]:
-    return {"type": "image_url", "image_url": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}
+@dataclass(frozen=True)
+class Proveedor:
+    nombre: str
+    url: str
+    api_key: str
+    modelo: str
+    imagen_como_objeto: bool  # OpenAI/Gemini: {"url": ...}; Mistral: la data URL como string
 
 
-def construir_payload(fotogramas: list[Fotograma], modelo: str) -> dict[str, Any]:
-    contenido: list[dict[str, str]] = [
+def proveedores_configurados() -> list[Proveedor]:
+    """Proveedores en el orden de VISION_PROVIDERS, con sus keys y modelos de settings."""
+    disponibles = {
+        "mistral": Proveedor("mistral", URL_MISTRAL, settings.mistral_api_key, settings.mistral_vision_model, False),
+        "gemini": Proveedor("gemini", URL_GEMINI, settings.gemini_api_key, settings.gemini_vision_model, True),
+    }
+    nombres = [n.strip().lower() for n in settings.vision_providers.split(",") if n.strip()]
+    desconocidos = [n for n in nombres if n not in disponibles]
+    if desconocidos or not nombres:
+        raise ErrorConfiguracion(
+            f"VISION_PROVIDERS inválido: {settings.vision_providers!r} (opciones: {', '.join(disponibles)})"
+        )
+    return [disponibles[n] for n in nombres]
+
+
+def _imagen(jpeg: bytes, como_objeto: bool = False) -> dict[str, Any]:
+    url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
+    return {"type": "image_url", "image_url": {"url": url} if como_objeto else url}
+
+
+def construir_payload(fotogramas: list[Fotograma], modelo: str, *, imagen_como_objeto: bool = False) -> dict[str, Any]:
+    contenido: list[dict[str, Any]] = [
         {"type": "text", "text": f"Analiza estos {len(fotogramas)} fotogramas (índices 0 a {len(fotogramas) - 1}, en orden)."}
     ]
     for i, f in enumerate(fotogramas):
         contenido.append({"type": "text", "text": f"Fotograma {i} (segundo {f.segundo:g}):"})
-        contenido.append(_imagen(f.jpeg))
+        contenido.append(_imagen(f.jpeg, imagen_como_objeto))
     return {
         "model": modelo,
         "temperature": 0,
@@ -119,51 +157,85 @@ def _parsear(respuesta: dict[str, Any], n_fotogramas: int) -> AnalisisVision:
     return analisis
 
 
+def _llamar(prov: Proveedor, fotogramas: list[Fotograma], cliente: httpx.Client, intentos: int) -> AnalisisVision:
+    """Un proveedor, con 1 reintento solo para lo que puede arreglarse reintentando."""
+    if not prov.api_key:
+        raise ErrorConfiguracion(f"{prov.nombre}: falta la API key")
+    payload = construir_payload(fotogramas, prov.modelo, imagen_como_objeto=prov.imagen_como_objeto)
+    headers = {"Authorization": f"Bearer {prov.api_key}"}
+    ultimo_error: Exception | None = None
+    salida_invalida = False
+    for _ in range(intentos):
+        try:
+            r = cliente.post(prov.url, json=payload, headers=headers)
+        except httpx.HTTPError as e:  # red / timeout: transitorio
+            ultimo_error, salida_invalida = e, False
+            continue
+        if r.status_code in ERRORES_CONFIGURACION:
+            # Reintentar no sirve y cada llamada cuesta: falla de inmediato.
+            raise ErrorConfiguracion(f"{prov.nombre} HTTP {r.status_code}: {_extracto(r)}")
+        if r.status_code in ERRORES_TRANSITORIOS or r.status_code >= 500:
+            ultimo_error = ErrorServicioIA(f"{prov.nombre} HTTP {r.status_code}: {_extracto(r)}")
+            salida_invalida = False
+            continue
+        if not r.is_success:
+            # Cualquier otro 4xx (p. ej. 413 payload muy grande) es problema del pedido, no del video.
+            raise ErrorConfiguracion(f"{prov.nombre} HTTP {r.status_code}: {_extracto(r)}")
+        # Desde aquí el HTTP fue exitoso: solo un JSON fuera de contrato cuenta como salida inválida.
+        try:
+            return _parsear(r.json(), len(fotogramas))
+        except (ValidationError, KeyError, IndexError, ValueError) as e:
+            ultimo_error, salida_invalida = e, True
+    if salida_invalida:
+        raise ErrorVision(f"{prov.nombre} devolvió una respuesta inválida {intentos} veces: {ultimo_error}") from ultimo_error
+    raise ErrorServicioIA(f"{prov.nombre} no disponible tras {intentos} intentos: {ultimo_error}") from ultimo_error
+
+
 def analizar_fotogramas(
     fotogramas: list[Fotograma],
     *,
     http: httpx.Client | None = None,
-    api_key: str | None = None,
-    modelo: str | None = None,
+    proveedores: list[Proveedor] | None = None,
     intentos: int = 2,
 ) -> AnalisisVision:
-    """Llama a Mistral y devuelve un AnalisisVision válido.
+    """Devuelve el AnalisisVision del primer proveedor que responda bien.
 
-    Reintenta 1 vez solo lo que puede arreglarse reintentando (red, 5xx, 429, salida inválida).
+    Solo el último proveedor reintenta: si hay un respaldo, ante cualquier falla se pasa al
+    siguiente de inmediato (así un Mistral colgado cuesta como máximo TIMEOUT_S, no el doble).
+
+    Si todos fallan, la excepción final decide qué pasa con el ticket:
+    - ErrorVision solo si TODOS devolvieron salidas inválidas (el video es el problema → 'descartado').
+    - ErrorServicioIA si alguno estaba caído o limitado (reintentable → queda 'recibido').
+    - ErrorConfiguracion en el resto (keys, saldo, modelos → queda 'recibido').
     """
     if not fotogramas:
         raise ErrorVision("No hay fotogramas para analizar")
-    api_key = api_key or settings.mistral_api_key
-    if not api_key:
-        raise ErrorConfiguracion("Falta MISTRAL_API_KEY")
-    payload = construir_payload(fotogramas, modelo or settings.mistral_vision_model)
+    proveedores = proveedores if proveedores is not None else proveedores_configurados()
     cliente = http or httpx.Client(timeout=TIMEOUT_S)
-    ultimo_error: Exception | None = None
-    salida_invalida = False
+    errores: list[Exception] = []
     try:
-        for _ in range(intentos):
+        for i, prov in enumerate(proveedores):
+            es_ultimo = i == len(proveedores) - 1
             try:
-                r = cliente.post(URL_MISTRAL, json=payload, headers={"Authorization": f"Bearer {api_key}"})
-            except httpx.HTTPError as e:  # red / timeout: transitorio
-                ultimo_error, salida_invalida = e, False
+                analisis = _llamar(prov, fotogramas, cliente, intentos if es_ultimo else 1)
+            except (ErrorConfiguracion, ErrorServicioIA, ErrorVision) as e:
+                siguiente = "" if es_ultimo else "; probando el siguiente proveedor"
+                log.warning("Visión: %s falló (%s)%s", prov.nombre, e, siguiente)
+                errores.append(e)
                 continue
-            if r.status_code in ERRORES_CONFIGURACION:
-                # Reintentar no sirve y cada llamada cuesta: falla de inmediato.
-                raise ErrorConfiguracion(f"Mistral HTTP {r.status_code}: {_extracto(r)}")
-            if r.status_code == 429 or r.status_code >= 500:
-                ultimo_error, salida_invalida = ErrorServicioIA(f"Mistral HTTP {r.status_code}: {_extracto(r)}"), False
-                continue
-            try:
-                r.raise_for_status()
-                return _parsear(r.json(), len(fotogramas))
-            except (httpx.HTTPError, ValidationError, KeyError, IndexError, ValueError) as e:
-                ultimo_error, salida_invalida = e, True
+            if errores:
+                log.info("Visión resuelta con el respaldo %s (%s)", prov.nombre, prov.modelo)
+            return analisis
     finally:
         if http is None:
             cliente.close()
-    if salida_invalida:
-        raise ErrorVision(f"Mistral devolvió una respuesta inválida {intentos} veces: {ultimo_error}") from ultimo_error
-    raise ErrorServicioIA(f"Mistral no disponible tras {intentos} intentos: {ultimo_error}") from ultimo_error
+
+    detalle = " | ".join(str(e) for e in errores)
+    if errores and all(isinstance(e, ErrorVision) for e in errores):
+        raise ErrorVision(detalle)
+    if any(isinstance(e, ErrorServicioIA) for e in errores):
+        raise ErrorServicioIA(detalle)
+    raise ErrorConfiguracion(detalle or "No hay proveedores de visión configurados")
 
 
 def _extracto(r: httpx.Response, largo: int = 300) -> str:
