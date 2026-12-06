@@ -33,6 +33,26 @@ const RING_RIESGO: Record<NivelRiesgo | "pendiente", string> = {
 
 const ICONOS_CACHE = new Map<string, L.DivIcon>();
 
+const CARTO_API_KEY = (process.env.NEXT_PUBLIC_CARTO_KEY ?? "").trim();
+
+const MAPA_BASE = CARTO_API_KEY
+  ? {
+      url: `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(
+        CARTO_API_KEY
+      )}`,
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      subdomains: "abcd",
+      maxZoom: 20,
+    }
+  : {
+      url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      subdomains: undefined,
+      maxZoom: 19,
+    };
+
 function obtenerIconoRiesgo(nivel: NivelRiesgo | null, seleccionado: boolean): L.DivIcon {
   const clave = `${nivel ?? "pendiente"}-${seleccionado ? "sel" : "std"}`;
   const existente = ICONOS_CACHE.get(clave);
@@ -107,9 +127,10 @@ export default function MapaComunal({
       scrollWheelZoom={true}
     >
       <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        maxZoom={19}
+        attribution={MAPA_BASE.attribution}
+        url={MAPA_BASE.url}
+        maxZoom={MAPA_BASE.maxZoom}
+        {...(MAPA_BASE.subdomains ? { subdomains: MAPA_BASE.subdomains } : {})}
       />
 
       {ticketActivo && (
