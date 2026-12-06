@@ -1,4 +1,12 @@
-"""Servicio de mensajes salientes de WhatsApp vía Twilio REST API (httpx)."""
+"""Servicio de mensajes salientes de WhatsApp (httpx).
+
+Dos transportes con la misma interfaz `WhatsAppNotifier`:
+- `MetaWhatsAppService` (por defecto): Meta WhatsApp Cloud API. Texto libre dentro de las
+  24 h siguientes al último mensaje del destinatario.
+- `TwilioWhatsAppService`: Twilio REST API. Solo sirve con cuenta pagada: la trial
+  ("Try out WhatsApp") rechaza el texto libre con 21654 "ContentSid Required".
+Se elige con WHATSAPP_PROVIDER.
+"""
 
 from __future__ import annotations
 
@@ -120,7 +128,57 @@ def mensaje_vecino_descartado(ticket: Ticket, motivo: str | None = None) -> str:
     )
 
 
-class TwilioWhatsAppService:
+class _ServicioWhatsApp:
+    """Mensajes de negocio comunes; cada subclase implementa `enviar_mensaje`."""
+
+    app_base_url: str
+    default_cuadrilla_phone: str
+
+    def enviar_mensaje(self, to_phone: str, body: str) -> dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError
+
+    def _advertir_localhost(self) -> None:
+        if "localhost" in self.app_base_url or "127.0.0.1" in self.app_base_url:
+            logger.warning(
+                "APP_BASE_URL apunta a '%s'; los enlaces enviados por WhatsApp no abrirán desde celulares.",
+                self.app_base_url,
+            )
+
+    def notificar_vecino_ticket_creado(self, ticket: Ticket) -> dict[str, Any]:
+        return self.enviar_mensaje(
+            ticket.reporter_phone,
+            mensaje_vecino_ticket_creado(ticket, self.app_base_url),
+        )
+
+    def notificar_cuadrilla_despacho(
+        self,
+        ticket: Ticket,
+        to_phone: str | None = None,
+    ) -> dict[str, Any]:
+        target = to_phone or self.default_cuadrilla_phone
+        return self.enviar_mensaje(
+            target,
+            mensaje_cuadrilla_despacho(ticket, self.app_base_url),
+        )
+
+    def notificar_vecino_cierre(self, ticket: Ticket) -> dict[str, Any]:
+        return self.enviar_mensaje(
+            ticket.reporter_phone,
+            mensaje_vecino_cierre(ticket, self.app_base_url),
+        )
+
+    def notificar_vecino_descartado(
+        self,
+        ticket: Ticket,
+        motivo: str | None = None,
+    ) -> dict[str, Any]:
+        return self.enviar_mensaje(
+            ticket.reporter_phone,
+            mensaje_vecino_descartado(ticket, motivo=motivo),
+        )
+
+
+class TwilioWhatsAppService(_ServicioWhatsApp):
     def __init__(
         self,
         account_sid: str | None = None,
@@ -162,11 +220,7 @@ class TwilioWhatsAppService:
             logger.warning("Teléfono destino vacío; se omite envío de WhatsApp.")
             return {"sent": False, "reason": "missing_recipient"}
 
-        if "localhost" in self.app_base_url or "127.0.0.1" in self.app_base_url:
-            logger.warning(
-                "APP_BASE_URL apunta a '%s'; los enlaces enviados por WhatsApp no abrirán desde celulares.",
-                self.app_base_url,
-            )
+        self._advertir_localhost()
 
         url = f"https://api.twilio.com/2010-04-01/Accounts/{self.account_sid}/Messages.json"
         data = {
@@ -189,39 +243,94 @@ class TwilioWhatsAppService:
             logger.error("Error enviando WhatsApp a %s: %s", masked, exc)
             return {"sent": False, "reason": str(exc)}
 
-    def notificar_vecino_ticket_creado(self, ticket: Ticket) -> dict[str, Any]:
-        return self.enviar_mensaje(
-            ticket.reporter_phone,
-            mensaje_vecino_ticket_creado(ticket, self.app_base_url),
-        )
 
-    def notificar_cuadrilla_despacho(
+class MetaWhatsAppService(_ServicioWhatsApp):
+    URL_GRAPH = "https://graph.facebook.com"
+
+    def __init__(
         self,
-        ticket: Ticket,
-        to_phone: str | None = None,
-    ) -> dict[str, Any]:
-        target = to_phone or self.default_cuadrilla_phone
-        return self.enviar_mensaje(
-            target,
-            mensaje_cuadrilla_despacho(ticket, self.app_base_url),
+        token: str | None = None,
+        phone_number_id: str | None = None,
+        graph_version: str | None = None,
+        default_cuadrilla_phone: str | None = None,
+        app_base_url: str | None = None,
+        timeout: float = 15.0,
+    ) -> None:
+        self.token = token if token is not None else settings.whatsapp_token
+        self.phone_number_id = (
+            phone_number_id if phone_number_id is not None else settings.whatsapp_phone_number_id
         )
+        self.graph_version = graph_version or settings.whatsapp_graph_version
+        self.default_cuadrilla_phone = (
+            default_cuadrilla_phone
+            if default_cuadrilla_phone is not None
+            else (settings.cuadrilla_whatsapp_phone or settings.jefe_cuadrilla_phone)
+        )
+        self.app_base_url = app_base_url if app_base_url is not None else settings.app_base_url
+        self.timeout = timeout
 
-    def notificar_vecino_cierre(self, ticket: Ticket) -> dict[str, Any]:
-        return self.enviar_mensaje(
-            ticket.reporter_phone,
-            mensaje_vecino_cierre(ticket, self.app_base_url),
-        )
+    def _url(self, ruta: str) -> str:
+        return f"{self.URL_GRAPH}/{self.graph_version}/{ruta}"
 
-    def notificar_vecino_descartado(
-        self,
-        ticket: Ticket,
-        motivo: str | None = None,
-    ) -> dict[str, Any]:
-        return self.enviar_mensaje(
-            ticket.reporter_phone,
-            mensaje_vecino_descartado(ticket, motivo=motivo),
-        )
+    def _auth(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self.token}"}
+
+    def is_configured(self) -> bool:
+        return bool(self.token and self.phone_number_id)
+
+    def enviar_mensaje(self, to_phone: str, body: str) -> dict[str, Any]:
+        """Envía texto libre vía Cloud API sin propagar excepciones."""
+        masked = mask_phone(to_phone) if to_phone else "(vacío)"
+        if not self.is_configured():
+            logger.warning("Meta WhatsApp no configurado; se omite envío a %s.", masked)
+            return {"sent": False, "reason": "unconfigured"}
+        if not to_phone or not to_phone.strip():
+            logger.warning("Teléfono destino vacío; se omite envío de WhatsApp.")
+            return {"sent": False, "reason": "missing_recipient"}
+        self._advertir_localhost()
+
+        payload = {
+            "messaging_product": "whatsapp",
+            "recipient_type": "individual",
+            "to": to_phone.strip().removeprefix("whatsapp:").removeprefix("+"),
+            "type": "text",
+            "text": {"body": body, "preview_url": False},
+        }
+        try:
+            resp = httpx.post(
+                self._url(f"{self.phone_number_id}/messages"),
+                json=payload,
+                headers=self._auth(),
+                timeout=self.timeout,
+            )
+            if resp.is_error:
+                # p. ej. 131047: pasaron más de 24 h desde el último mensaje del destinatario;
+                # 131030: el número no está en la lista de destinatarios del número de prueba.
+                logger.error("Meta rechazó el WhatsApp a %s: HTTP %s %s", masked, resp.status_code, resp.text[:300])
+                return {"sent": False, "reason": f"HTTP {resp.status_code}", "response": resp.text[:300]}
+            data = resp.json() if resp.content else {}
+            wamid = (data.get("messages") or [{}])[0].get("id")
+            logger.info("WhatsApp enviado a %s (id=%s).", masked, wamid)
+            return {"sent": True, "sid": wamid, "response": data}
+        except httpx.HTTPError as exc:
+            logger.error("Error enviando WhatsApp a %s: %s", masked, exc)
+            return {"sent": False, "reason": str(exc)}
+
+    def descargar_media(self, media_id: str) -> tuple[bytes, str]:
+        """Descarga un video/imagen recibido. Devuelve (bytes, mime_type).
+
+        Meta entrega primero una URL temporal (≈5 min) que también exige el token.
+        """
+        with httpx.Client(timeout=60, follow_redirects=True, headers=self._auth()) as cliente:
+            meta = cliente.get(self._url(media_id))
+            meta.raise_for_status()
+            info = meta.json()
+            archivo = cliente.get(info["url"])
+            archivo.raise_for_status()
+            return archivo.content, info.get("mime_type", "")
 
 
 def get_whatsapp_notifier() -> WhatsAppNotifier:
-    return TwilioWhatsAppService()
+    if settings.whatsapp_provider.strip().lower() == "twilio":
+        return TwilioWhatsAppService()
+    return MetaWhatsAppService()
