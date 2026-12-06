@@ -81,7 +81,7 @@ export function progresoNivel(puntos: number): ProgresoNivel {
     return { actual: actual.nombre, siguiente: null, faltan: 0, porcentaje: 100 };
   }
   const tramo = siguiente.desde - actual.desde;
-  const avance = Math.round(((puntos - actual.desde) / tramo) * 100);
+  const avance = Math.floor(((puntos - actual.desde) / tramo) * 100);
   return {
     actual: actual.nombre,
     siguiente: siguiente.nombre,
