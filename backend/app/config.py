@@ -1,0 +1,45 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(".env", "../.env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # Modo demo (respuestas cacheadas de IA y clima)
+    demo: bool = False
+
+    # URLs base
+    app_base_url: str = "http://localhost:3000"
+    backend_base_url: str = "http://localhost:8000"
+
+    # Supabase
+    supabase_url: str = ""
+    supabase_anon_key: str = ""
+    supabase_service_role_key: str = ""
+    supabase_storage_bucket: str = "guardared"
+
+    # Mistral AI
+    mistral_api_key: str = ""
+    mistral_vision_model: str = "pixtral-12b-2409"
+    mistral_text_model: str = "mistral-small-latest"
+
+    # Twilio (WhatsApp Sandbox + Voz)
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_whatsapp_number: str = "whatsapp:+14155238886"
+    twilio_voice_number: str = ""
+
+    # ElevenLabs
+    elevenlabs_api_key: str = ""
+    elevenlabs_agent_id: str = ""
+    elevenlabs_agent_phone_number_id: str = ""
+    jefe_cuadrilla_phone: str = ""
+
+    # Nominatim (OpenStreetMap)
+    nominatim_user_agent: str = "GuardaRed-HackInfraFuturo/0.1"
+
+
+settings = Settings()
