@@ -1,0 +1,50 @@
+name: Deploy Frontend (Vercel)
+
+# El proyecto de Vercel no está conectado a GitHub (la app de Vercel no está instalada
+# en la cuenta dueña del repo), así que este workflow despliega con el CLI en cada
+# push a main que toque web/. Las variables de entorno las trae `vercel pull` desde
+# el proyecto de Vercel.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/deploy-frontend.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Verificar secretos
+        working-directory: .
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::error::Faltan VERCEL_TOKEN, VERCEL_ORG_ID o VERCEL_PROJECT_ID en los secretos del repo."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+      - name: Instalar Vercel CLI
+        run: npm install --global vercel@68.6.0
+      - name: Traer configuración y variables de producción
+        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - name: Compilar
+        run: vercel build --prod --token="$VERCEL_TOKEN"
+      - name: Desplegar
+        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN" | tee -a "$GITHUB_STEP_SUMMARY"
