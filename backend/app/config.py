@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     twilio_auth_token: str = ""
     twilio_whatsapp_number: str = "whatsapp:+14155238886"
     twilio_voice_number: str = ""
+    cuadrilla_whatsapp_phone: str = ""
 
     # ElevenLabs
     elevenlabs_api_key: str = ""

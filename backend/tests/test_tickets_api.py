@@ -17,6 +17,7 @@ from app.main import app
 from app.routers.tickets import MAX_IMAGE_BYTES, subir_foto_despues
 from app.services.elevenlabs import get_voice_dispatcher
 from app.services.supabase_client import ConcurrentStateError, get_ticket_repo
+from app.services.whatsapp import get_whatsapp_notifier
 
 EJEMPLOS_DIR = Path(__file__).resolve().parents[2] / "contracts" / "ejemplos"
 
@@ -84,11 +85,29 @@ class NoOpVoiceDispatcher:
         return {"triggered": False, "reason": "test"}
 
 
+class NoOpWhatsAppNotifier:
+    def enviar_mensaje(self, to_phone: str, body: str):
+        return {"sent": False, "reason": "test"}
+
+    def notificar_vecino_ticket_creado(self, ticket: Ticket):
+        return {"sent": False, "reason": "test"}
+
+    def notificar_cuadrilla_despacho(self, ticket: Ticket, to_phone: str | None = None):
+        return {"sent": False, "reason": "test"}
+
+    def notificar_vecino_cierre(self, ticket: Ticket):
+        return {"sent": False, "reason": "test"}
+
+    def notificar_vecino_descartado(self, ticket: Ticket, motivo: str | None = None):
+        return {"sent": False, "reason": "test"}
+
+
 @pytest.fixture
 def client(repo: InMemoryTicketRepo, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(settings, "tool_secret", "")
     app.dependency_overrides[get_ticket_repo] = lambda: repo
     app.dependency_overrides[get_voice_dispatcher] = lambda: NoOpVoiceDispatcher()
+    app.dependency_overrides[get_whatsapp_notifier] = lambda: NoOpWhatsAppNotifier()
     yield TestClient(app)
     app.dependency_overrides.clear()
 
