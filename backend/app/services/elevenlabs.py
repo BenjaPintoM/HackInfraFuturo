@@ -26,8 +26,8 @@ class VoiceDispatcher(Protocol):
 def build_dynamic_variables(ticket: Ticket) -> dict[str, str]:
     """Construye las variables dinámicas que usa el prompt del agente en ElevenLabs."""
     direccion = ticket.direccion or f"{ticket.lat:.5f}, {ticket.lng:.5f}"
-    riesgo = ticket.riesgo or "critico"
-    jurisdiccion = ticket.jurisdiccion or "electrica"
+    riesgo = ticket.riesgo or "sin dato"
+    jurisdiccion = ticket.jurisdiccion or "sin dato"
     descripcion = (
         ticket.analisis.descripcion
         if ticket.analisis is not None
@@ -38,9 +38,10 @@ def build_dynamic_variables(ticket: Ticket) -> dict[str, str]:
         if ticket.clima is not None
         else "sin dato"
     )
-    # Empresa sugerida para el despacho si aún no fue asignada en el ticket
-    empresa_id = ticket.empresa_id if ticket.empresa_id is not None else (
-        2 if jurisdiccion == "electrica" else 1
+    empresa_id = (
+        ticket.empresa_id
+        if ticket.empresa_id is not None
+        else settings.jefe_cuadrilla_empresa_id
     )
     return {
         "ticket_id": str(ticket.id),

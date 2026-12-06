@@ -10,6 +10,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app.config import settings
 from app.contrato import Ticket
 from app.main import app
 from app.services.elevenlabs import (
@@ -42,7 +43,8 @@ class FakeVoiceDispatcher:
         return {"triggered": True, "response": {"conversation_id": "conv_demo_123"}}
 
 
-def test_build_dynamic_variables_con_ticket_critico():
+def test_build_dynamic_variables_con_ticket_critico(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(settings, "jefe_cuadrilla_empresa_id", 1)
     ticket = _load_ticket("ticket_critico.json")
     variables = build_dynamic_variables(ticket)
     assert variables["ticket_id"] == "42"
@@ -50,8 +52,15 @@ def test_build_dynamic_variables_con_ticket_critico():
     assert variables["riesgo"] == "critico"
     assert variables["jurisdiccion"] == "electrica"
     assert variables["rafaga_max_kmh"] == "68.4"
-    assert variables["empresa_id"] == "2"
+    assert variables["empresa_id"] == "1"
     assert "media tensión" in variables["descripcion"]
+
+
+def test_build_dynamic_variables_sin_riesgo_ni_jurisdiccion():
+    ticket = _load_ticket("ticket_recibido.json")
+    variables = build_dynamic_variables(ticket)
+    assert variables["riesgo"] == "sin dato"
+    assert variables["jurisdiccion"] == "sin dato"
 
 
 def test_elevenlabs_no_configurado_no_hace_request(monkeypatch: pytest.MonkeyPatch):
@@ -142,23 +151,36 @@ def test_aprobar_dispara_llamada_en_background():
         app.dependency_overrides.clear()
 
 
-def test_reintentar_llamada_solo_en_aprobado():
+def test_reintentar_llamada_solo_en_aprobado(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(settings, "tool_secret", "secreto-demo")
     repo = InMemoryTicketRepo([_load_ticket("ticket_critico.json")])
     voice = FakeVoiceDispatcher()
     app.dependency_overrides[get_ticket_repo] = lambda: repo
     app.dependency_overrides[get_voice_dispatcher] = lambda: voice
     try:
         client = TestClient(app)
+        # Sin X-Tool-Secret -> 401
+        assert client.post("/api/tickets/42/llamar").status_code == 401
+
         # Todavía está en analizado -> 409
-        assert client.post("/api/tickets/42/llamar").status_code == 409
+        assert (
+            client.post(
+                "/api/tickets/42/llamar",
+                headers={"X-Tool-Secret": "secreto-demo"},
+            ).status_code
+            == 409
+        )
         assert voice.calls == []
 
         # Aprobar -> dispara primera llamada
         assert client.post("/api/tickets/42/aprobar").status_code == 200
         assert len(voice.calls) == 1
 
-        # Reintentar llamada en aprobado -> 200 y dispara segunda llamada
-        resp = client.post("/api/tickets/42/llamar")
+        # Reintentar llamada en aprobado con secret -> 200 y dispara segunda llamada
+        resp = client.post(
+            "/api/tickets/42/llamar",
+            headers={"X-Tool-Secret": "secreto-demo"},
+        )
         assert resp.status_code == 200
         assert resp.json()["triggered"] is True
         assert len(voice.calls) == 2

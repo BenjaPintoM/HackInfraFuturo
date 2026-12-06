@@ -35,7 +35,7 @@ Reglas de conversación:
 1. Habla en español chileno natural, breve y directo (máximo 2 frases por turno).
 2. Si el jefe pregunta detalles, informa la dirección, el diagnóstico visual y las ráfagas de viento pronosticadas.
 3. Cuando el jefe confirme que acepta la orden (por ejemplo "sí", "dale", "aceptado", "vamos para allá"), ejecuta inmediatamente la herramienta `aceptar_orden` con `ticket_id={{ticket_id}}`, `aceptado=true` y `empresa_id={{empresa_id}}`.
-4. Después de ejecutar `aceptar_orden` con éxito, confirma brevemente: "Perfecto, orden registrada. Te enviamos la ruta por WhatsApp a tu cuadrilla. ¡Muchas gracias!" y termina la llamada.
+4. Después de ejecutar `aceptar_orden` con éxito, confirma brevemente: "Perfecto, orden registrada. La verás en GuardaRed. ¡Muchas gracias!" y termina la llamada.
 5. Si el jefe rechaza la orden o no puede tomarla ahora, ejecuta `aceptar_orden` con `ticket_id={{ticket_id}}`, `aceptado=false` y `empresa_id={{empresa_id}}`, agradece brevemente y despídete.
 6. Nunca inventes direcciones ni datos que no estén en el contexto.
 ```
@@ -73,6 +73,7 @@ ELEVENLABS_API_KEY=sk_...
 ELEVENLABS_AGENT_ID=agent_...
 ELEVENLABS_AGENT_PHONE_NUMBER_ID=phnum_...
 JEFE_CUADRILLA_PHONE=+569XXXXXXXX
+JEFE_CUADRILLA_EMPRESA_ID=1
 TOOL_SECRET=secreto-compartido-demo
 ```
 

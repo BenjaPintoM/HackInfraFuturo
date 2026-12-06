@@ -106,11 +106,13 @@ def aprobar_despacho(
 @router.post("/{ticket_id}/llamar")
 def reintentar_llamada_despacho(
     ticket_id: int,
+    x_tool_secret: str | None = Header(default=None, alias="X-Tool-Secret"),
     repo: TicketRepository = Depends(get_ticket_repo),
     voice: VoiceDispatcher = Depends(get_voice_dispatcher),
 ) -> dict[str, object]:
     """Reintenta la llamada saliente de ElevenLabs para un ticket en estado `aprobado`."""
     # TODO(#18): validar JWT de Supabase Auth y rol admin_municipal.
+    _verify_tool_secret(x_tool_secret)
     ticket = _get_ticket_or_404(repo, ticket_id)
     if ticket.estado != "aprobado":
         raise HTTPException(
