@@ -194,7 +194,7 @@ def test_aceptar_orden_valida_tool_secret(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ):
     monkeypatch.setattr(settings, "tool_secret", "secreto-demo")
-    assert client.post("/api/tickets/42/aprobar").status_code == 200
+    assert client.post("/api/tickets/42/aprobar", headers={"X-Tool-Secret": "secreto-demo"}).status_code == 200
 
     # Sin header -> 401
     assert (
@@ -412,6 +412,8 @@ class VerificadorFalso:
             "tok-jefe": Usuario("u1", "jefe@demo.cl", "jefe_cuadrilla", None, 1),
             "tok-admin": Usuario("u2", "admin@demo.cl", "admin_municipal", 1, None),
             "tok-operario": Usuario("u3", "op@demo.cl", "operario_poda", None, 1),
+            "tok-admin-otra": Usuario("u4", "admin2@demo.cl", "admin_municipal", 2, None),
+            "tok-operario-otra": Usuario("u5", "op2@demo.cl", "operario_poda", None, 2),
         }
 
     def usuario(self, token: str):
@@ -432,7 +434,7 @@ def _bearer(token: str) -> dict[str, str]:
 
 
 def test_jefe_acepta_orden_desde_la_web_con_su_empresa(con_sesion: TestClient, repo: InMemoryTicketRepo):
-    assert con_sesion.post("/api/tickets/42/aprobar").status_code == 200
+    assert con_sesion.post("/api/tickets/42/aprobar", headers=_bearer("tok-admin")).status_code == 200
     resp = con_sesion.post("/api/tickets/42/aceptar-orden", json={"aceptado": True}, headers=_bearer("tok-jefe"))
     assert resp.status_code == 200
     assert resp.json()["estado"] == "despachado"
@@ -440,7 +442,7 @@ def test_jefe_acepta_orden_desde_la_web_con_su_empresa(con_sesion: TestClient, r
 
 
 def test_jefe_no_puede_aceptar_para_otra_empresa(con_sesion: TestClient):
-    con_sesion.post("/api/tickets/42/aprobar")
+    con_sesion.post("/api/tickets/42/aprobar", headers=_bearer("tok-admin"))
     resp = con_sesion.post("/api/tickets/42/aceptar-orden", json={"empresa_id": 9}, headers=_bearer("tok-jefe"))
     assert resp.status_code == 403
 
@@ -452,18 +454,75 @@ def test_jefe_no_puede_aceptar_para_otra_empresa(con_sesion: TestClient):
     ({}, 401),
 ])
 def test_aceptar_orden_web_rechaza_roles_y_sesiones_invalidas(con_sesion: TestClient, headers: dict, esperado: int):
-    con_sesion.post("/api/tickets/42/aprobar")
+    con_sesion.post("/api/tickets/42/aprobar", headers=_bearer("tok-admin"))
     assert con_sesion.post("/api/tickets/42/aceptar-orden", json={"empresa_id": 1}, headers=headers).status_code == esperado
 
 
 def test_agente_de_voz_sigue_aceptando_con_tool_secret(con_sesion: TestClient):
-    con_sesion.post("/api/tickets/42/aprobar")
+    con_sesion.post("/api/tickets/42/aprobar", headers=_bearer("tok-admin"))
     resp = con_sesion.post("/api/tickets/42/aceptar-orden", json={"empresa_id": 2}, headers={"X-Tool-Secret": "secreto-demo"})
     assert resp.status_code == 200 and resp.json()["empresa_id"] == 2
 
 
 def test_admin_reintenta_llamada_desde_el_dashboard(con_sesion: TestClient):
-    con_sesion.post("/api/tickets/42/aprobar")
+    con_sesion.post("/api/tickets/42/aprobar", headers=_bearer("tok-admin"))
     assert con_sesion.post("/api/tickets/42/llamar", headers=_bearer("tok-admin")).status_code == 200
     assert con_sesion.post("/api/tickets/42/llamar", headers=_bearer("tok-jefe")).status_code == 403
     assert con_sesion.post("/api/tickets/42/llamar").status_code == 401
+
+
+# --- Sesión en aprobar y foto del después (#58) ----------------------------
+
+FOTO_JPEG = b"\xff\xd8\xff\xe0" + b"0" * 64
+
+
+def _foto(client: TestClient, headers: dict[str, str]):
+    return client.post(
+        "/api/tickets/42/foto-despues",
+        files={"file": ("despues.jpg", FOTO_JPEG, "image/jpeg")},
+        headers=headers,
+    )
+
+
+@pytest.mark.parametrize(("headers", "esperado"), [
+    ({}, 401),
+    ({"Authorization": "Bearer vencido"}, 401),
+    ({"Authorization": "Bearer tok-jefe"}, 403),
+    ({"Authorization": "Bearer tok-operario"}, 403),
+    ({"Authorization": "Bearer tok-admin-otra"}, 403),  # admin de otra comuna
+    ({"X-Tool-Secret": "otro"}, 401),
+])
+def test_aprobar_exige_sesion_municipal_de_la_comuna(con_sesion: TestClient, repo: InMemoryTicketRepo, headers: dict, esperado: int):
+    assert con_sesion.post("/api/tickets/42/aprobar", headers=headers).status_code == esperado
+    assert repo.tickets[42].estado == "analizado"
+
+
+@pytest.mark.parametrize("headers", [{"Authorization": "Bearer tok-admin"}, {"X-Tool-Secret": "secreto-demo"}])
+def test_aprobar_con_admin_o_tool_secret(con_sesion: TestClient, headers: dict):
+    resp = con_sesion.post("/api/tickets/42/aprobar", headers=headers)
+    assert resp.status_code == 200 and resp.json()["estado"] == "aprobado"
+
+
+def _despachar(client: TestClient) -> None:
+    assert client.post("/api/tickets/42/aprobar", headers=_bearer("tok-admin")).status_code == 200
+    assert client.post("/api/tickets/42/aceptar-orden", json={"aceptado": True}, headers=_bearer("tok-jefe")).status_code == 200
+
+
+@pytest.mark.parametrize(("headers", "esperado"), [
+    ({}, 401),
+    ({"Authorization": "Bearer vencido"}, 401),
+    ({"Authorization": "Bearer tok-admin"}, 403),
+    ({"Authorization": "Bearer tok-operario-otra"}, 403),  # cuadrilla de otra empresa
+])
+def test_foto_despues_exige_cuadrilla_de_la_empresa(con_sesion: TestClient, repo: InMemoryTicketRepo, headers: dict, esperado: int):
+    _despachar(con_sesion)
+    assert _foto(con_sesion, headers).status_code == esperado
+    assert repo.uploads == []
+
+
+@pytest.mark.parametrize("token", ["tok-jefe", "tok-operario"])
+def test_foto_despues_con_cuadrilla_de_la_empresa(con_sesion: TestClient, repo: InMemoryTicketRepo, token: str):
+    _despachar(con_sesion)
+    resp = _foto(con_sesion, _bearer(token))
+    assert resp.status_code == 200
+    assert len(repo.uploads) == 1

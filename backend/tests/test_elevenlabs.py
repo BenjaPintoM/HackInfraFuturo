@@ -183,7 +183,7 @@ def test_reintentar_llamada_solo_en_aprobado(monkeypatch: pytest.MonkeyPatch):
         assert voice.calls == []
 
         # Aprobar -> dispara primera llamada
-        assert client.post("/api/tickets/42/aprobar").status_code == 200
+        assert client.post("/api/tickets/42/aprobar", headers={"X-Tool-Secret": "secreto-demo"}).status_code == 200
         assert len(voice.calls) == 1
 
         # Reintentar llamada en aprobado con secret -> 200 y dispara segunda llamada

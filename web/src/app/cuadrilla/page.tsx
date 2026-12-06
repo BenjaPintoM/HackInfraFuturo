@@ -270,10 +270,18 @@ export default function VistaCuadrillaPage() {
       const fd = new FormData();
       fd.append("file", archivoFoto);
 
+      const {
+        data: { session },
+      } = await getSupabaseClient().auth.getSession();
+      const headers: Record<string, string> = {};
+      if (session?.access_token) {
+        headers.Authorization = `Bearer ${session.access_token}`;
+      }
       const res = await fetch(
         `${API_URL}/api/tickets/${ordenActiva.id}/foto-despues`,
         {
           method: "POST",
+          headers,
           body: fd,
         }
       );
