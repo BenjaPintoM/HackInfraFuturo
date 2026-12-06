@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef } from "react";
-import { MapContainer, TileLayer, Marker, Tooltip, useMap } from "react-leaflet";
+import { TileLayer, Marker, Tooltip, useMap } from "react-leaflet";
 import L from "leaflet";
+import { MapaLeaflet } from "@/components/MapaLeaflet";
 import {
   COLOR_RIESGO,
   ETIQUETA_ESTADO,
@@ -148,14 +149,14 @@ export default function MapaComunal({
   const centroInicial: [number, number] = puntos[0] ?? [-33.495, -70.625];
 
   return (
-    <MapContainer
+    <MapaLeaflet
       center={centroInicial}
       zoom={13}
       className="z-0 h-full w-full rounded-xl"
       scrollWheelZoom={false}
       dragging={!tactil}
       touchZoom
-      aria-label="Mapa de tickets de la comuna"
+      ariaLabel="Mapa de tickets de la comuna"
     >
       <TileLayer
         attribution={MAPA_BASE.attribution}
@@ -189,6 +190,6 @@ export default function MapaComunal({
           </Marker>
         );
       })}
-    </MapContainer>
+    </MapaLeaflet>
   );
 }

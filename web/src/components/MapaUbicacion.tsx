@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { MapContainer, TileLayer, Marker } from "react-leaflet";
+import { TileLayer, Marker } from "react-leaflet";
 import L from "leaflet";
+import { MapaLeaflet } from "@/components/MapaLeaflet";
 import { COLOR_RIESGO, type NivelRiesgo } from "@/contracts/typescript/contrato";
 import { MAPA_BASE, esPantallaTactil, htmlPin } from "@/lib/mapa";
 
@@ -31,13 +32,13 @@ export default function MapaUbicacion({
   const tactil = useMemo(() => esPantallaTactil(), []);
 
   return (
-    <MapContainer
+    <MapaLeaflet
       center={[lat, lng]}
       zoom={16}
       className="z-0 h-full w-full"
       scrollWheelZoom={false}
       dragging={!tactil}
-      aria-label={`Mapa: ${descripcion}`}
+      ariaLabel={`Mapa: ${descripcion}`}
     >
       <TileLayer
         attribution={MAPA_BASE.attribution}
@@ -46,6 +47,6 @@ export default function MapaUbicacion({
         {...(MAPA_BASE.subdomains ? { subdomains: MAPA_BASE.subdomains } : {})}
       />
       <Marker position={[lat, lng]} icon={icono} title={descripcion} alt={descripcion} />
-    </MapContainer>
+    </MapaLeaflet>
   );
 }
