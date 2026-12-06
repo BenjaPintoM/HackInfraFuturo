@@ -17,8 +17,11 @@ import {
   Sparkles,
   ListChecks,
   LogOut,
+  RefreshCw,
+  PhoneCall,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
+import LlamadaAgenteButton from "@/components/LlamadaAgenteButton";
 import {
   PASOS_SEGUIMIENTO,
   ETIQUETA_ESTADO,
@@ -160,6 +163,17 @@ export default function DashboardComunalPage() {
   const [autorizado, setAutorizado] = useState(false);
   const [aprobandoId, setAprobandoId] = useState<number | null>(null);
   const [errorAprobar, setErrorAprobar] = useState<string | null>(null);
+  const [reintentandoAnalisisId, setReintentandoAnalisisId] = useState<number | null>(null);
+  const [avisoAnalisis, setAvisoAnalisis] = useState<string | null>(null);
+  const [llamadaActivaTicketId, setLlamadaActivaTicketId] = useState<
+    number | null
+  >(null);
+  const [llamandoId, setLlamandoId] = useState<number | null>(null);
+  const [resultadoLlamada, setResultadoLlamada] = useState<{
+    ticketId: number;
+    tipo: "ok" | "error";
+    texto: string;
+  } | null>(null);
 
   useEffect(() => {
     let montado = true;
@@ -334,6 +348,106 @@ export default function DashboardComunalPage() {
       );
     } finally {
       setAprobandoId(null);
+    }
+  };
+
+  const handleReintentarAnalisis = async (ticketId: number) => {
+    setReintentandoAnalisisId(ticketId);
+    setErrorAprobar(null);
+    setAvisoAnalisis(null);
+    try {
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const headers: Record<string, string> = {};
+      if (session?.access_token) {
+        headers.Authorization = `Bearer ${session.access_token}`;
+      }
+      const res = await fetch(`${API_URL}/api/tickets/${ticketId}/analizar`, {
+        method: "POST",
+        headers,
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(extraerMensajeError(body, res.status));
+      }
+      setAvisoAnalisis(
+        "Análisis encolado. El ticket se actualizará automáticamente al finalizar."
+      );
+    } catch (e) {
+      setErrorAprobar(
+        e instanceof Error ? e.message : "No se pudo reintentar el análisis"
+      );
+    } finally {
+      setReintentandoAnalisisId(null);
+    }
+  };
+
+  const handleReintentarLlamada = async (ticketId: number) => {
+    setLlamandoId(ticketId);
+    setResultadoLlamada(null);
+    try {
+      const headers: Record<string, string> = {};
+      try {
+        const supabase = getSupabaseClient();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (session?.access_token) {
+          headers.Authorization = `Bearer ${session.access_token}`;
+        }
+      } catch {
+        // Sin sesión configurada; el backend responderá 401/403 si corresponde
+      }
+
+      const res = await fetch(`${API_URL}/api/tickets/${ticketId}/llamar`, {
+        method: "POST",
+        headers,
+      });
+      const body = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        const msg =
+          res.status === 401 || res.status === 403
+            ? "Inicia sesión con una cuenta municipal para reintentar la llamada."
+            : res.status === 409
+            ? "El ticket ya no está en estado aprobado."
+            : extraerMensajeError(body, res.status);
+        setResultadoLlamada({ ticketId, tipo: "error", texto: msg });
+        return;
+      }
+
+      const triggered = Boolean(
+        body && typeof body === "object" && (body as { triggered?: unknown }).triggered
+      );
+      const reason =
+        body && typeof body === "object" && typeof (body as { reason?: unknown }).reason === "string"
+          ? (body as { reason: string }).reason
+          : null;
+
+      if (triggered) {
+        setResultadoLlamada({
+          ticketId,
+          tipo: "ok",
+          texto: "Llamada de despacho iniciada correctamente.",
+        });
+      } else {
+        const detalle =
+          reason === "unconfigured"
+            ? "Llamada telefónica no configurada. El jefe de cuadrilla puede aceptar la orden desde /cuadrilla."
+            : `No se pudo completar la llamada (${reason ?? "error desconocido"}).`;
+        setResultadoLlamada({ ticketId, tipo: "error", texto: detalle });
+      }
+    } catch (e) {
+      setResultadoLlamada({
+        ticketId,
+        tipo: "error",
+        texto:
+          e instanceof Error ? e.message : "Error de red al reintentar la llamada.",
+      });
+    } finally {
+      setLlamandoId(null);
     }
   };
 
@@ -787,6 +901,15 @@ export default function DashboardComunalPage() {
                       </p>
                     )}
 
+                    {avisoAnalisis && (
+                      <p
+                        role="status"
+                        className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700"
+                      >
+                        {avisoAnalisis}
+                      </p>
+                    )}
+
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       {puedeAprobarDestacado ? (
                         <button
@@ -800,6 +923,26 @@ export default function DashboardComunalPage() {
                           {aprobandoId === ticketDestacado.id
                             ? "Aprobando despacho..."
                             : "Aprobar despacho"}
+                        </button>
+                      ) : ticketDestacado.estado === "recibido" ? (
+                        <button
+                          type="button"
+                          disabled={reintentandoAnalisisId === ticketDestacado.id}
+                          onClick={() =>
+                            handleReintentarAnalisis(ticketDestacado.id)
+                          }
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-amber-700 disabled:opacity-50"
+                        >
+                          <RefreshCw
+                            className={`h-3.5 w-3.5 ${
+                              reintentandoAnalisisId === ticketDestacado.id
+                                ? "animate-spin"
+                                : ""
+                            }`}
+                          />
+                          {reintentandoAnalisisId === ticketDestacado.id
+                            ? "Reintentando análisis..."
+                            : "Reintentar análisis"}
                         </button>
                       ) : (
                         <div className="flex-1 rounded-xl bg-emerald-50 px-3 py-2.5 text-center text-xs font-semibold text-emerald-700">
@@ -819,6 +962,55 @@ export default function DashboardComunalPage() {
                         </a>
                       )}
                     </div>
+
+                    {(ticketDestacado.estado === "aprobado" ||
+                      llamadaActivaTicketId === ticketDestacado.id) && (
+                      <LlamadaAgenteButton
+                        ticketId={ticketDestacado.id}
+                        apiUrl={API_URL}
+                        onEstadoChange={(activa) =>
+                          setLlamadaActivaTicketId(
+                            activa ? ticketDestacado.id : null
+                          )
+                        }
+                      />
+                    )}
+
+                    {ticketDestacado.estado === "aprobado" && (
+                      <div className="space-y-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={llamandoId === ticketDestacado.id}
+                          onClick={() =>
+                            handleReintentarLlamada(ticketDestacado.id)
+                          }
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-50"
+                        >
+                          <PhoneCall className="h-3.5 w-3.5 text-brand" />
+                          {llamandoId === ticketDestacado.id
+                            ? "Reintentando llamada..."
+                            : "Reintentar llamada"}
+                        </button>
+
+                        {resultadoLlamada &&
+                          resultadoLlamada.ticketId === ticketDestacado.id && (
+                            <p
+                              role={
+                                resultadoLlamada.tipo === "error"
+                                  ? "alert"
+                                  : "status"
+                              }
+                              className={`rounded-lg border px-3 py-2 text-xs font-medium ${
+                                resultadoLlamada.tipo === "ok"
+                                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                  : "border-amber-200 bg-amber-50 text-amber-900"
+                              }`}
+                            >
+                              {resultadoLlamada.texto}
+                            </p>
+                          )}
+                      </div>
+                    )}
                   </>
                 ) : (
                   <p className="text-xs text-slate-500">

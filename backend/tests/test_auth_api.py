@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
+import httpx
 import pytest
+import respx
 from fastapi.testclient import TestClient
 
 from app.config import settings
 from app.main import app
-from app.services.auth_admin import AuthUserNotFoundError, get_auth_admin_service
+from app.services.auth_admin import (
+    AuthUserNotFoundError,
+    SupabaseAuthAdminService,
+    get_auth_admin_service,
+)
 
 
 class FakeAuthAdminService:
@@ -134,3 +141,23 @@ def test_magic_link_usuario_inexistente_404(
         headers={"X-Admin-Secret": "admin-secreto"},
     )
     assert resp.status_code == 404
+
+
+@respx.mock
+def test_supabase_generate_link_envia_redirect_to_en_la_raiz():
+    """GoTrue ignora `options.redirect_to`; si no va en la raíz el enlace cae en el Site URL."""
+    ruta = respx.post("https://x.supabase.co/auth/v1/admin/generate_link").mock(
+        return_value=httpx.Response(
+            200, json={"action_link": "https://x.supabase.co/auth/v1/verify?token=t", "email_otp": "123456"}
+        )
+    )
+    servicio = SupabaseAuthAdminService(
+        base_url="https://x.supabase.co", service_role_key="srk", app_base_url="https://guardared.test/"
+    )
+
+    datos = servicio.generate_magic_link("muni@guardared.demo")
+
+    enviado = json.loads(ruta.calls.last.request.content)
+    assert enviado["redirect_to"] == "https://guardared.test/auth/callback"
+    assert "options" not in enviado
+    assert datos["email_otp"] == "123456"

@@ -1,0 +1,9 @@
+{
+  "escena_valida": true,
+  "contacto": "contacto",
+  "tipo_linea": "media_tension",
+  "follaje": "denso",
+  "confianza": 0.9,
+  "descripcion": "Ramas de follaje denso apoyadas sobre la línea de media tensión del poste.",
+  "fotograma_principal": 0
+}

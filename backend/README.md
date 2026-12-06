@@ -41,6 +41,16 @@ Pipeline de IA con un video local (sin Supabase): `python -m app.ia video.mp4 <l
 
 Ambos reciben el mismo prompt y el mismo JSON Schema del contrato. Si todos fallan, el ticket solo se descarta cuando **todos** devolvieron salidas inválidas. Ante falta de saldo, una key inválida o un servicio caído, se queda en `recibido`.
 
+## Modo demo (#22)
+
+`DEMO=1` protege la demo en vivo ante fallas de red o de la IA. La visión, el clima y la verificación de la foto del después pasan por `app/ia/demo.py`:
+
+1. Si ya existe una grabación para esa entrada (mismo video, mismas coordenadas o mismas fotos), se reproduce al instante.
+2. Si no existe, se llama al servicio real y su respuesta se graba en `backend/demo_cache/`.
+3. Si el servicio real falla, se usa el escenario de respaldo `_default.json`, que deja el caso como crítico.
+
+Con `DEMO=0`, que es el valor por defecto, no se lee ni se escribe nada en disco. El detalle y cómo grabar el video de la demo están en [`demo_cache/README.md`](demo_cache/README.md).
+
 ## Oficio PDF (#15)
 
 Cuando la IA confirma el despeje con la foto del después y el ticket pasa a `cerrado`, se emite el oficio de respaldo en segundo plano:
@@ -55,15 +65,28 @@ El encabezado usa `OFICIO_MUNICIPALIDAD`. Para reintentar o regenerar el oficio 
 curl -X POST http://localhost:8000/api/tickets/42/oficio -H "X-Tool-Secret: $TOOL_SECRET"
 ```
 
-## Respaldo de inicio de sesión (sin SMTP)
+## Respaldo de inicio de sesión sin SMTP (#18, #55, #67)
 
-Si Supabase alcanza el límite de envíos de correo durante la demo, genera un enlace o código OTP directo con `ADMIN_SECRET`:
+El SMTP integrado de Supabase Auth tiene un tope de **2 correos por hora**. Para la demo de la hackathon se optó por operar con el respaldo directo `POST /api/auth/magic-link` (autenticado con `ADMIN_SECRET`) en lugar de configurar un dominio + Custom SMTP, evitando demoras de entrega o carpetas de spam durante la presentación en vivo. Para el despliegue productivo post-hackathon (#53), se recomienda activar Custom SMTP en Supabase con Brevo (300 correos/día gratis) o Resend (con dominio propio).
+
+### Atajo rápido para los ensayos y la demo
+
+Con `ADMIN_SECRET` configurado en `.env` y el backend corriendo:
+
+```bash
+./scripts/magic_link.sh          # genera link + OTP para muni, jefe y operario
+./scripts/magic_link.sh muni     # solo admin_municipal -> /dashboard
+./scripts/magic_link.sh jefe     # solo jefe_cuadrilla  -> /cuadrilla
+./scripts/magic_link.sh operario # solo operario_poda   -> /cuadrilla
+```
+
+O directamente con `curl`:
 
 ```bash
 curl -X POST http://localhost:8000/api/auth/magic-link \
   -H "Content-Type: application/json" \
-  -H "X-Admin-Secret: <TU_ADMIN_SECRET>" \
+  -H "X-Admin-Secret: $ADMIN_SECRET" \
   -d '{"email": "muni@guardared.demo"}'
 ```
 
-Abre el `action_link` devuelto en el navegador (redirige a `/auth/callback` y luego según el rol) o ingresa el `email_otp` en la tarjeta *Iniciar sesión* de la home.
+Abre el `action_link` devuelto en el navegador (redirige a `/auth/callback` y luego según el rol) o ingresa el `email_otp` en la tarjeta *Iniciar sesión* de la home. No consume cuota SMTP de Supabase.

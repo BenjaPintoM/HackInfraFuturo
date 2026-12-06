@@ -1,0 +1,8 @@
+{
+  "fuente": "open-meteo",
+  "horizonte_h": 72,
+  "rafaga_max_kmh": 33.1,
+  "hora_rafaga_max": "2026-12-06T17:00:00-03:00",
+  "precipitacion_total_mm": 0.4,
+  "consultado_en": "2026-12-06T02:21:35.777773-03:00"
+}

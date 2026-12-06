@@ -40,7 +40,12 @@ class Pendiente:
     def vencido(self, ahora: datetime | None = None) -> bool:
         if self.expires_at is None:
             return False
-        return self.expires_at <= (ahora or datetime.now(timezone.utc))
+        exp = (
+            datetime.fromisoformat(self.expires_at)
+            if isinstance(self.expires_at, str)
+            else self.expires_at
+        )
+        return exp <= (ahora or datetime.now(timezone.utc))
 
     @classmethod
     def desde_fila(cls, fila: dict[str, Any]) -> Pendiente:
