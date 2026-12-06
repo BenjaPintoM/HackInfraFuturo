@@ -32,30 +32,41 @@ class MagicLinkResponse(BaseModel):
     email_otp: str | None = None
 
 
-def _require_admin_auth(x_tool_secret: str | None) -> None:
-    expected = settings.tool_secret
-    if expected:
-        if not x_tool_secret or not hmac.compare_digest(x_tool_secret, expected):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Header X-Tool-Secret inválido o ausente.",
-            )
-        return
-    if not settings.demo:
+def _require_admin_auth(x_admin_secret: str | None) -> None:
+    expected = settings.admin_secret
+    if not expected:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Configura TOOL_SECRET (o DEMO=1) para usar el respaldo de generateLink.",
+            detail="Configura ADMIN_SECRET para usar el respaldo de generateLink.",
         )
+    if not x_admin_secret or not hmac.compare_digest(x_admin_secret, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Header X-Admin-Secret inválido o ausente.",
+        )
+
+
+def _validate_redirect_to(redirect_to: str | None) -> str | None:
+    if redirect_to is None:
+        return None
+    clean = redirect_to.strip()
+    allowed_prefix = settings.app_base_url.rstrip("/")
+    if not clean.startswith(f"{allowed_prefix}/") and clean != allowed_prefix:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"redirect_to debe pertenecer a {allowed_prefix}.",
+        )
+    return clean
 
 
 @router.post("/magic-link", response_model=MagicLinkResponse)
 def generar_magic_link_respaldo(
     body: MagicLinkRequest,
-    x_tool_secret: str | None = Header(default=None, alias="X-Tool-Secret"),
+    x_admin_secret: str | None = Header(default=None, alias="X-Admin-Secret"),
     auth_admin: AuthAdminService = Depends(get_auth_admin_service),
 ) -> MagicLinkResponse:
     """Genera un magic link / OTP vía Supabase Admin API (respaldo ante límites de SMTP)."""
-    _require_admin_auth(x_tool_secret)
+    _require_admin_auth(x_admin_secret)
     email = body.email.strip().lower()
     if not _EMAIL_RE.match(email):
         raise HTTPException(
@@ -63,8 +74,10 @@ def generar_magic_link_respaldo(
             detail="Ingresa un correo electrónico válido.",
         )
 
+    redirect_to = _validate_redirect_to(body.redirect_to)
+
     try:
-        data = auth_admin.generate_magic_link(email, redirect_to=body.redirect_to)
+        data = auth_admin.generate_magic_link(email, redirect_to=redirect_to)
     except AuthUserNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except SupabaseAPIError as exc:

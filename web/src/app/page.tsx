@@ -97,6 +97,12 @@ export default function HomePage() {
     setAuthError(null);
     try {
       const role = await verifyEmailOtp(email, cleanCode);
+      if (!role) {
+        setAuthError(
+          "Tu cuenta no tiene un rol asignado. Contacta al administrador.",
+        );
+        return;
+      }
       router.push(getRouteForRole(role));
     } catch (err) {
       const raw = err instanceof Error ? err.message : "";

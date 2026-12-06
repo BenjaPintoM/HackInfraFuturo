@@ -12,6 +12,20 @@ export default function AuthCallbackPage() {
 
   useEffect(() => {
     let active = true;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    let unsubscribe: (() => void) | null = null;
+
+    const redirectByUserId = async (userId: string) => {
+      const role = await fetchUserRole(userId);
+      if (!active) return;
+      if (!role) {
+        setErrorMsg(
+          "Tu cuenta no tiene un rol asignado. Contacta al administrador.",
+        );
+        return;
+      }
+      router.replace(getRouteForRole(role));
+    };
 
     async function completeAuth() {
       try {
@@ -38,9 +52,7 @@ export default function AuthCallbackPage() {
         if (sessionError) throw sessionError;
 
         if (session?.user) {
-          const role = await fetchUserRole(session.user.id);
-          if (!active) return;
-          router.replace(getRouteForRole(role));
+          await redirectByUserId(session.user.id);
           return;
         }
 
@@ -49,13 +61,13 @@ export default function AuthCallbackPage() {
           data: { subscription },
         } = supabase.auth.onAuthStateChange(async (_event, nextSession) => {
           if (!active || !nextSession?.user) return;
+          if (timeoutId) clearTimeout(timeoutId);
           subscription.unsubscribe();
-          const role = await fetchUserRole(nextSession.user.id);
-          if (!active) return;
-          router.replace(getRouteForRole(role));
+          await redirectByUserId(nextSession.user.id);
         });
+        unsubscribe = () => subscription.unsubscribe();
 
-        setTimeout(() => {
+        timeoutId = setTimeout(() => {
           if (!active) return;
           subscription.unsubscribe();
           setErrorMsg(
@@ -75,6 +87,8 @@ export default function AuthCallbackPage() {
     completeAuth();
     return () => {
       active = false;
+      if (timeoutId) clearTimeout(timeoutId);
+      if (unsubscribe) unsubscribe();
     };
   }, [router]);
 

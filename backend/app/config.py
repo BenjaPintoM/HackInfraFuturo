@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     jefe_cuadrilla_phone: str = ""
     jefe_cuadrilla_empresa_id: int = 1
     tool_secret: str = ""
+    admin_secret: str = ""
 
     # Nominatim (OpenStreetMap)
     nominatim_user_agent: str = "GuardaRed-HackInfraFuturo/0.1"

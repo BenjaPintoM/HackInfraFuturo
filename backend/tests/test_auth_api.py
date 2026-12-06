@@ -44,19 +44,19 @@ def client(auth_service: FakeAuthAdminService):
     app.dependency_overrides.clear()
 
 
-def test_magic_link_requiere_tool_secret_o_demo(
+def test_magic_link_requiere_admin_secret_incluso_en_modo_demo(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ):
-    monkeypatch.setattr(settings, "tool_secret", "")
-    monkeypatch.setattr(settings, "demo", False)
+    monkeypatch.setattr(settings, "admin_secret", "")
+    monkeypatch.setattr(settings, "demo", True)
     resp = client.post("/api/auth/magic-link", json={"email": "muni@guardared.demo"})
     assert resp.status_code == 503
 
 
-def test_magic_link_rechaza_tool_secret_invalido(
+def test_magic_link_rechaza_admin_secret_invalido(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ):
-    monkeypatch.setattr(settings, "tool_secret", "secreto-demo")
+    monkeypatch.setattr(settings, "admin_secret", "admin-secreto")
     assert (
         client.post("/api/auth/magic-link", json={"email": "muni@guardared.demo"}).status_code
         == 401
@@ -65,48 +65,61 @@ def test_magic_link_rechaza_tool_secret_invalido(
         client.post(
             "/api/auth/magic-link",
             json={"email": "muni@guardared.demo"},
-            headers={"X-Tool-Secret": "malo"},
+            headers={"X-Admin-Secret": "malo"},
         ).status_code
         == 401
     )
 
 
-def test_magic_link_ok_con_tool_secret(
+def test_magic_link_ok_con_admin_secret(
     client: TestClient,
     auth_service: FakeAuthAdminService,
     monkeypatch: pytest.MonkeyPatch,
 ):
-    monkeypatch.setattr(settings, "tool_secret", "secreto-demo")
+    monkeypatch.setattr(settings, "admin_secret", "admin-secreto")
+    monkeypatch.setattr(settings, "app_base_url", "https://guardared.cl")
     resp = client.post(
         "/api/auth/magic-link",
-        json={"email": "Muni@GuardaRed.demo"},
-        headers={"X-Tool-Secret": "secreto-demo"},
+        json={
+            "email": "Muni@GuardaRed.demo",
+            "redirect_to": "https://guardared.cl/auth/callback",
+        },
+        headers={"X-Admin-Secret": "admin-secreto"},
     )
     assert resp.status_code == 200
     data = resp.json()
     assert data["email"] == "muni@guardared.demo"
     assert data["action_link"].startswith("https://example.supabase.co/auth/v1/verify")
     assert data["email_otp"] == "123456"
-    assert auth_service.calls == [("muni@guardared.demo", None)]
+    assert auth_service.calls == [
+        ("muni@guardared.demo", "https://guardared.cl/auth/callback")
+    ]
 
 
-def test_magic_link_ok_en_modo_demo(
+def test_magic_link_rechaza_redirect_to_externo_400(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ):
-    monkeypatch.setattr(settings, "tool_secret", "")
-    monkeypatch.setattr(settings, "demo", True)
-    resp = client.post("/api/auth/magic-link", json={"email": "muni@guardared.demo"})
-    assert resp.status_code == 200
+    monkeypatch.setattr(settings, "admin_secret", "admin-secreto")
+    monkeypatch.setattr(settings, "app_base_url", "https://guardared.cl")
+    resp = client.post(
+        "/api/auth/magic-link",
+        json={
+            "email": "muni@guardared.demo",
+            "redirect_to": "https://evil.example.com/steal",
+        },
+        headers={"X-Admin-Secret": "admin-secreto"},
+    )
+    assert resp.status_code == 400
 
 
 def test_magic_link_email_invalido_400(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ):
-    monkeypatch.setattr(settings, "tool_secret", "secreto-demo")
+    monkeypatch.setattr(settings, "admin_secret", "admin-secreto")
     resp = client.post(
         "/api/auth/magic-link",
         json={"email": "no-es-correo"},
-        headers={"X-Tool-Secret": "secreto-demo"},
+        headers={"X-Admin-Secret": "admin-secreto"},
     )
     assert resp.status_code == 400
 
@@ -114,10 +127,10 @@ def test_magic_link_email_invalido_400(
 def test_magic_link_usuario_inexistente_404(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ):
-    monkeypatch.setattr(settings, "tool_secret", "secreto-demo")
+    monkeypatch.setattr(settings, "admin_secret", "admin-secreto")
     resp = client.post(
         "/api/auth/magic-link",
         json={"email": "desconocido@example.com"},
-        headers={"X-Tool-Secret": "secreto-demo"},
+        headers={"X-Admin-Secret": "admin-secreto"},
     )
     assert resp.status_code == 404

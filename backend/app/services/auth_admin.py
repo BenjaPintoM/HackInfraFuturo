@@ -64,7 +64,9 @@ class SupabaseAuthAdminService:
         except httpx.HTTPError as exc:
             raise SupabaseAPIError(f"Error generando magic link en Supabase: {exc}") from exc
 
-        if resp.status_code in (404, 422):
+        if resp.status_code == 404 or (
+            resp.status_code == 422 and "not found" in resp.text.lower()
+        ):
             raise AuthUserNotFoundError(
                 f"No existe una cuenta institucional registrada para '{email}'."
             )
