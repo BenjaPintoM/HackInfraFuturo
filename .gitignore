@@ -1,5 +1,24 @@
-__pycache__/
-*.pyc
-.venv/
-node_modules/
+# Entorno
 .env
+.env.local
+.env.*.local
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+npm-debug.log*
+
+# Temporales / OS
+.DS_Store
+*.log
+tmp/
