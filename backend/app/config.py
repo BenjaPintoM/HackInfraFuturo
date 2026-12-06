@@ -26,6 +26,13 @@ class Settings(BaseSettings):
     mistral_vision_model: str = "mistral-medium-latest"
     mistral_text_model: str = "mistral-small-latest"
 
+    # Visión: proveedores en orden de preferencia; si uno falla se usa el siguiente
+    vision_providers: str = "mistral,gemini"
+
+    # Gemini (respaldo de visión, cobrado a los créditos de Google Cloud)
+    gemini_api_key: str = ""
+    gemini_vision_model: str = "gemini-3.5-flash-lite"
+
     # Twilio (WhatsApp Sandbox + Voz)
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
