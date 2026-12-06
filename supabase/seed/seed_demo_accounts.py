@@ -7,12 +7,17 @@ filas correspondientes en public.profiles:
   - jefe_cuadrilla  (comuna_id = 1, empresa_id = 1)
   - operario_poda   (comuna_id = 1, empresa_id = 1)
 
-Opcionalmente (--with-sample-tickets) inserta tickets de ejemplo desde
-contracts/ejemplos/ para poblar el mapa durante el desarrollo.
+Opcionalmente:
+  - `--with-sample-tickets`: sube las fotos de demo al bucket público `fotos` e
+    inserta tickets de ejemplo desde `contracts/ejemplos/` usando URLs reales.
+  - `--fix-broken-urls`: sube las fotos de demo (idempotente) y reemplaza en
+    `public.tickets` cualquier URL ficticia (`example.supabase.co`) por la URL
+    real en Supabase Storage.
 
 Uso:
   python3 supabase/seed/seed_demo_accounts.py
   python3 supabase/seed/seed_demo_accounts.py --with-sample-tickets
+  python3 supabase/seed/seed_demo_accounts.py --fix-broken-urls
 
 Requiere SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en .env o variables de entorno.
 """
@@ -29,6 +34,12 @@ import urllib.request
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
+ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+BROKEN_DEMO_HOST = "example.supabase.co"
+DEMO_PHOTO_ASSETS: dict[str, tuple[str, str]] = {
+    "critico": ("rama_critico.jpg", "antes/demo-critico.jpg"),
+    "bajo": ("rama_bajo.jpg", "antes/demo-bajo.jpg"),
+}
 
 
 def load_dotenv(path: Path) -> None:
@@ -138,7 +149,90 @@ def upsert_profile(base_url: str, service_key: str, profile: dict) -> None:
     )
 
 
-def seed_sample_tickets(base_url: str, service_key: str) -> None:
+def build_public_storage_url(base_url: str, bucket: str, object_path: str) -> str:
+    clean_path = object_path.lstrip("/")
+    return f"{base_url.rstrip('/')}/storage/v1/object/public/{bucket}/{clean_path}"
+
+
+def is_broken_demo_url(url: object) -> bool:
+    return isinstance(url, str) and BROKEN_DEMO_HOST in url
+
+
+def upload_storage_object(
+    base_url: str,
+    service_key: str,
+    bucket: str,
+    object_path: str,
+    data: bytes,
+    content_type: str = "image/jpeg",
+) -> str:
+    clean_path = object_path.lstrip("/")
+    url = f"{base_url.rstrip('/')}/storage/v1/object/{bucket}/{clean_path}"
+    headers = {
+        "apikey": service_key,
+        "Authorization": f"Bearer {service_key}",
+        "Content-Type": content_type,
+        "x-upsert": "true",
+    }
+    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            status = resp.status
+            body = resp.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(
+            f"Error subiendo {bucket}/{clean_path} ({exc.code}): {body}"
+        ) from exc
+
+    if status not in (200, 201):
+        raise RuntimeError(f"Error subiendo {bucket}/{clean_path} ({status}): {body}")
+    return build_public_storage_url(base_url, bucket, clean_path)
+
+
+def upload_demo_photos(
+    base_url: str,
+    service_key: str,
+    bucket: str = "fotos",
+    assets_dir: Path = ASSETS_DIR,
+) -> dict[str, str]:
+    """Sube las fotos reales de demo al bucket público de forma idempotente."""
+    urls: dict[str, str] = {}
+    print(f"\nSubiendo fotos reales de demo al bucket '{bucket}'...")
+    for key, (filename, object_path) in DEMO_PHOTO_ASSETS.items():
+        asset_path = assets_dir / filename
+        if not asset_path.exists():
+            raise FileNotFoundError(f"No se encontró la foto de demo: {asset_path}")
+        public_url = upload_storage_object(
+            base_url,
+            service_key,
+            bucket=bucket,
+            object_path=object_path,
+            data=asset_path.read_bytes(),
+            content_type="image/jpeg",
+        )
+        urls[key] = public_url
+        print(f"  [ok] {filename} -> {public_url}")
+    return urls
+
+
+def resolve_demo_photo_url(riesgo: str | None, photo_urls: dict[str, str]) -> str:
+    if riesgo == "critico" and "critico" in photo_urls:
+        return photo_urls["critico"]
+    if "bajo" in photo_urls:
+        return photo_urls["bajo"]
+    return next(iter(photo_urls.values()))
+
+
+def seed_sample_tickets(
+    base_url: str,
+    service_key: str,
+    bucket: str = "fotos",
+    photo_urls: dict[str, str] | None = None,
+) -> None:
+    if photo_urls is None:
+        photo_urls = upload_demo_photos(base_url, service_key, bucket=bucket)
+
     ejemplos_dir = ROOT_DIR / "contracts" / "ejemplos"
     sample_files = ["ticket_critico.json", "ticket_bajo.json"]
     print("\nInsertando tickets de ejemplo en public.tickets...")
@@ -154,6 +248,11 @@ def seed_sample_tickets(base_url: str, service_key: str) -> None:
             for k, v in raw.items()
             if k not in ("id", "created_at", "updated_at")
         }
+        if is_broken_demo_url(row.get("foto_antes_url")):
+            row["foto_antes_url"] = resolve_demo_photo_url(row.get("riesgo"), photo_urls)
+        if is_broken_demo_url(row.get("foto_despues_url")):
+            row["foto_despues_url"] = None
+
         status, data = api_request(
             base_url,
             service_key,
@@ -171,12 +270,71 @@ def seed_sample_tickets(base_url: str, service_key: str) -> None:
         )
 
 
+def fix_broken_ticket_urls(
+    base_url: str,
+    service_key: str,
+    bucket: str = "fotos",
+    photo_urls: dict[str, str] | None = None,
+) -> int:
+    """Reemplaza URLs de example.supabase.co en public.tickets por fotos reales en Storage."""
+    if photo_urls is None:
+        photo_urls = upload_demo_photos(base_url, service_key, bucket=bucket)
+
+    print("\nBuscando tickets con URLs ficticias (example.supabase.co)...")
+    status, rows = api_request(
+        base_url,
+        service_key,
+        "GET",
+        "/rest/v1/tickets?select=id,riesgo,foto_antes_url,foto_despues_url&order=id.asc",
+    )
+    if status != 200 or not isinstance(rows, list):
+        raise RuntimeError(f"Error consultando tickets ({status}): {rows}")
+
+    updated_count = 0
+    for row in rows:
+        if not isinstance(row, dict) or "id" not in row:
+            continue
+        patch: dict[str, str | None] = {}
+        if is_broken_demo_url(row.get("foto_antes_url")):
+            patch["foto_antes_url"] = resolve_demo_photo_url(row.get("riesgo"), photo_urls)
+        if is_broken_demo_url(row.get("foto_despues_url")):
+            patch["foto_despues_url"] = None
+
+        if not patch:
+            continue
+
+        ticket_id = row["id"]
+        patch_status, patch_data = api_request(
+            base_url,
+            service_key,
+            "PATCH",
+            f"/rest/v1/tickets?id=eq.{ticket_id}",
+            payload=patch,
+            extra_headers={"Prefer": "return=representation"},
+        )
+        if patch_status not in (200, 204):
+            raise RuntimeError(
+                f"Error actualizando ticket #{ticket_id} ({patch_status}): {patch_data}"
+            )
+        updated_count += 1
+        print(f"  [ok] ticket #{ticket_id} actualizado: {', '.join(patch.keys())}")
+
+    if updated_count == 0:
+        print("  [ok] ningún ticket tiene URLs en example.supabase.co.")
+    return updated_count
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Seed de cuentas demo en Supabase")
     parser.add_argument(
         "--with-sample-tickets",
         action="store_true",
-        help="Inserta también tickets de ejemplo desde contracts/ejemplos/",
+        help="Sube fotos de demo al bucket público e inserta tickets de ejemplo",
+    )
+    parser.add_argument(
+        "--fix-broken-urls",
+        action="store_true",
+        help="Sube fotos de demo y reemplaza URLs de example.supabase.co en public.tickets",
     )
     args = parser.parse_args()
 
@@ -184,6 +342,7 @@ def main() -> int:
 
     base_url = os.environ.get("SUPABASE_URL", "").strip()
     service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+    bucket = os.environ.get("SUPABASE_STORAGE_BUCKET", "fotos").strip() or "fotos"
 
     if not base_url or not service_key or "tu-proyecto.supabase.co" in base_url:
         print(
@@ -237,8 +396,15 @@ def main() -> int:
             },
         )
 
+    photo_urls: dict[str, str] | None = None
+    if args.with_sample_tickets or args.fix_broken_urls:
+        photo_urls = upload_demo_photos(base_url, service_key, bucket=bucket)
+
     if args.with_sample_tickets:
-        seed_sample_tickets(base_url, service_key)
+        seed_sample_tickets(base_url, service_key, bucket=bucket, photo_urls=photo_urls)
+
+    if args.fix_broken_urls:
+        fix_broken_ticket_urls(base_url, service_key, bucket=bucket, photo_urls=photo_urls)
 
     print("\nSeed completado correctamente.")
     return 0

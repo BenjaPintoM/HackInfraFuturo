@@ -24,8 +24,14 @@ python3 supabase/seed/seed_demo_accounts.py
 
 Por defecto crea las cuentas `muni@guardared.demo`, `jefe@guardared.demo` y `operario@guardared.demo`. Puedes sobreescribir los correos con `DEMO_EMAIL_ADMIN`, `DEMO_EMAIL_JEFE` y `DEMO_EMAIL_OPERARIO` en `.env` (útil para probar Magic Links / OTP con alias de Gmail).
 
-Para poblar también 2 tickets de ejemplo en el mapa:
+Para poblar también 2 tickets de ejemplo en el mapa (subiendo antes las fotos reales de `supabase/seed/assets/` al bucket público `fotos` con `x-upsert: true`):
 
 ```bash
 python3 supabase/seed/seed_demo_accounts.py --with-sample-tickets
+```
+
+Para reparar de forma idempotente cualquier ticket existente cuya `foto_antes_url` o `foto_despues_url` todavía apunte a `example.supabase.co`:
+
+```bash
+python3 supabase/seed/seed_demo_accounts.py --fix-broken-urls
 ```
