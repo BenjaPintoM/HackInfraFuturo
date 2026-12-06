@@ -31,7 +31,7 @@ log = logging.getLogger(__name__)
 
 URL_MISTRAL = "https://api.mistral.ai/v1/chat/completions"
 URL_GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
-TIMEOUT_S = 45
+TIMEOUT_S = 20  # por intento; con respaldo disponible no se reintenta (ver analizar_fotogramas)
 _SCHEMA_PATH = Path(__file__).resolve().parents[3] / "contracts" / "contrato.schema.json"
 
 PROMPT_SISTEMA = """\
@@ -75,6 +75,8 @@ class ErrorServicioIA(RuntimeError):
 # Estos códigos no se arreglan reintentando: 400 payload/schema rechazado, 401 key inválida,
 # 402 sin saldo, 403 sin permiso, 404 modelo inexistente, 422 parámetros inválidos.
 ERRORES_CONFIGURACION = {400, 401, 402, 403, 404, 422}
+# Estos sí pueden resolverse reintentando: 408 timeout del servidor, 429 rate limit (más los 5xx).
+ERRORES_TRANSITORIOS = {408, 429}
 
 
 @cache
@@ -172,14 +174,17 @@ def _llamar(prov: Proveedor, fotogramas: list[Fotograma], cliente: httpx.Client,
         if r.status_code in ERRORES_CONFIGURACION:
             # Reintentar no sirve y cada llamada cuesta: falla de inmediato.
             raise ErrorConfiguracion(f"{prov.nombre} HTTP {r.status_code}: {_extracto(r)}")
-        if r.status_code == 429 or r.status_code >= 500:
+        if r.status_code in ERRORES_TRANSITORIOS or r.status_code >= 500:
             ultimo_error = ErrorServicioIA(f"{prov.nombre} HTTP {r.status_code}: {_extracto(r)}")
             salida_invalida = False
             continue
+        if not r.is_success:
+            # Cualquier otro 4xx (p. ej. 413 payload muy grande) es problema del pedido, no del video.
+            raise ErrorConfiguracion(f"{prov.nombre} HTTP {r.status_code}: {_extracto(r)}")
+        # Desde aquí el HTTP fue exitoso: solo un JSON fuera de contrato cuenta como salida inválida.
         try:
-            r.raise_for_status()
             return _parsear(r.json(), len(fotogramas))
-        except (httpx.HTTPError, ValidationError, KeyError, IndexError, ValueError) as e:
+        except (ValidationError, KeyError, IndexError, ValueError) as e:
             ultimo_error, salida_invalida = e, True
     if salida_invalida:
         raise ErrorVision(f"{prov.nombre} devolvió una respuesta inválida {intentos} veces: {ultimo_error}") from ultimo_error
@@ -195,6 +200,9 @@ def analizar_fotogramas(
 ) -> AnalisisVision:
     """Devuelve el AnalisisVision del primer proveedor que responda bien.
 
+    Solo el último proveedor reintenta: si hay un respaldo, ante cualquier falla se pasa al
+    siguiente de inmediato (así un Mistral colgado cuesta como máximo TIMEOUT_S, no el doble).
+
     Si todos fallan, la excepción final decide qué pasa con el ticket:
     - ErrorVision solo si TODOS devolvieron salidas inválidas (el video es el problema → 'descartado').
     - ErrorServicioIA si alguno estaba caído o limitado (reintentable → queda 'recibido').
@@ -206,11 +214,13 @@ def analizar_fotogramas(
     cliente = http or httpx.Client(timeout=TIMEOUT_S)
     errores: list[Exception] = []
     try:
-        for prov in proveedores:
+        for i, prov in enumerate(proveedores):
+            es_ultimo = i == len(proveedores) - 1
             try:
-                analisis = _llamar(prov, fotogramas, cliente, intentos)
+                analisis = _llamar(prov, fotogramas, cliente, intentos if es_ultimo else 1)
             except (ErrorConfiguracion, ErrorServicioIA, ErrorVision) as e:
-                log.warning("Visión: %s falló (%s); probando el siguiente proveedor", prov.nombre, e)
+                siguiente = "" if es_ultimo else "; probando el siguiente proveedor"
+                log.warning("Visión: %s falló (%s)%s", prov.nombre, e, siguiente)
                 errores.append(e)
                 continue
             if errores:

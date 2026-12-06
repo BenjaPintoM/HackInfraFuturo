@@ -120,6 +120,23 @@ def test_errores_de_configuracion_no_se_reintentan(codigo):
 
 
 @respx.mock
+def test_408_es_transitorio_y_se_reintenta():
+    ruta = respx.post(URL_MISTRAL).mock(side_effect=[httpx.Response(408), ok()])
+    assert analizar(MISTRAL).contacto == "contacto"
+    assert ruta.call_count == 2
+
+
+@respx.mock
+@pytest.mark.parametrize("codigo", [405, 409, 413, 415])
+def test_otros_4xx_no_culpan_al_video(codigo):
+    # Antes caían en el except de parseo y terminaban como ErrorVision (ticket descartado).
+    ruta = respx.post(URL_MISTRAL).mock(return_value=httpx.Response(codigo, text="payload rechazado"))
+    with pytest.raises(ErrorConfiguracion, match=f"HTTP {codigo}"):
+        analizar(MISTRAL)
+    assert ruta.call_count == 1
+
+
+@respx.mock
 def test_contenido_en_bloques():
     respx.post(URL_MISTRAL).mock(return_value=respuesta([{"type": "text", "text": json.dumps(ANALISIS)}]))
     assert analizar(MISTRAL).follaje == "denso"
@@ -160,10 +177,44 @@ def test_si_mistral_responde_no_se_llama_a_gemini():
 
 
 @respx.mock
-def test_mistral_caido_cae_a_gemini():
-    respx.post(URL_MISTRAL).mock(return_value=httpx.Response(503))
+def test_mistral_caido_cae_a_gemini_sin_reintentar():
+    m = respx.post(URL_MISTRAL).mock(return_value=httpx.Response(503))
     respx.post(URL_GEMINI).mock(return_value=ok())
     assert analizar(MISTRAL, GEMINI).tipo_linea == "media_tension"
+    assert m.call_count == 1  # con respaldo disponible no se espera un segundo intento
+
+
+@respx.mock
+def test_mistral_colgado_cae_a_gemini_tras_un_solo_timeout():
+    m = respx.post(URL_MISTRAL).mock(side_effect=httpx.ReadTimeout("colgado"))
+    respx.post(URL_GEMINI).mock(return_value=ok())
+    assert analizar(MISTRAL, GEMINI).contacto == "contacto"
+    assert m.call_count == 1
+
+
+@respx.mock
+def test_el_ultimo_proveedor_si_reintenta():
+    respx.post(URL_MISTRAL).mock(return_value=SIN_SALDO)
+    g = respx.post(URL_GEMINI).mock(side_effect=[httpx.Response(503), ok()])
+    assert analizar(MISTRAL, GEMINI).contacto == "contacto"
+    assert g.call_count == 2
+
+
+def test_timeout_por_intento_acotado_para_la_demo():
+    from app.ia.vision import TIMEOUT_S
+
+    assert TIMEOUT_S <= 20
+
+
+def test_log_no_anuncia_siguiente_proveedor_si_era_el_ultimo(caplog):
+    with respx.mock:
+        respx.post(URL_MISTRAL).mock(return_value=SIN_SALDO)
+        respx.post(URL_GEMINI).mock(return_value=SIN_SALDO)
+        with pytest.raises(ErrorConfiguracion):
+            analizar(MISTRAL, GEMINI)
+    avisos = [r.getMessage() for r in caplog.records if "falló" in r.getMessage()]
+    assert "siguiente proveedor" in avisos[0]
+    assert "siguiente proveedor" not in avisos[1]
 
 
 @respx.mock
