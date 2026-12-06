@@ -1,4 +1,4 @@
-name: CI Ligera GuardaRed
+name: CI GuardaRed
 
 on:
   pull_request:
@@ -6,68 +6,66 @@ on:
   push:
     branches: [main]
 
-# Cancela ejecuciones anteriores si subes un nuevo commit rápido al mismo PR
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # 1. Valida contratos compartidos (tarda ~15 segundos)
   contracts:
-    name: Contratos (Python + TS)
+    name: Contratos (Python + TS + Sync)
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    paths:
-      - "contracts/**"
-      - ".github/workflows/ci.yml"
     steps:
       - uses: actions/checkout@v4
 
+      - name: Verificar sincronización de contratos con /web
+        run: |
+          diff -r contracts/typescript web/src/contracts/typescript
+          diff -r contracts/ejemplos web/src/contracts/ejemplos
+
       - name: Instalar uv y correr pytest de contratos
         uses: astral-sh/setup-uv@v5
-      - run: uv run --with pydantic --with jsonschema --with pytest pytest contracts/python
+      - run: uv run --with pydantic --with jsonschema --with rfc3339-validator --with pytest pytest contracts/python
 
       - name: Verificar tipos de contratos TS
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npx --yes tsc --noEmit -p contracts/typescript/tsconfig.json
+      - run: npx -y -p typescript@5.6.3 tsc --noEmit -p contracts/typescript/tsconfig.json
 
-  # 2. Valida Backend FastAPI (solo si cambian archivos en /backend)
   backend:
     name: Backend FastAPI
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    paths:
-      - "backend/**"
-      - "contracts/**"
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - name: Verificar sintaxis y tests backend
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Instalar dependencias y correr pytest
         working-directory: backend
         run: |
-          uv sync --frozen || uv pip install --system -r requirements.txt || true
-          python -m compileall .
-          if [ -d "tests" ]; then uv run pytest; fi
+          pip install -r requirements-dev.txt
+          pytest
 
-  # 3. Valida Frontend Next.js (solo si cambian archivos en /web)
   frontend:
     name: Frontend Next.js
     runs-on: ubuntu-latest
     timeout-minutes: 7
-    paths:
-      - "web/**"
-      - "contracts/**"
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: "npm"
           cache-dependency-path: web/package-lock.json
 
-      - name: Instalar dependencias y verificar tipos
+      - name: Verificar tipos y lint
         working-directory: web
         run: |
           npm ci
