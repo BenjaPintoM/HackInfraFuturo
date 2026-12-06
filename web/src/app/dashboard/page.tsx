@@ -10,9 +10,23 @@ import {
   Shield,
   Download,
   AlertCircle,
+  CheckCircle2,
+  Clock,
+  Wind,
+  Sparkles,
+  ListChecks,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
-import { ETIQUETA_ESTADO, type Ticket } from "@/contracts/typescript/contrato";
+import {
+  PASOS_SEGUIMIENTO,
+  ETIQUETA_ESTADO,
+  puedeTransicionar,
+  type Ticket,
+  type EstadoTicket,
+  type NivelRiesgo,
+  type Contacto,
+  type TipoLinea,
+} from "@/contracts/typescript/contrato";
 
 const MapaComunal = dynamic(() => import("@/components/MapaComunal"), {
   ssr: false,
@@ -27,7 +41,38 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const USAR_DEMO_FALLBACK = process.env.NEXT_PUBLIC_DEMO_FALLBACK === "1";
 
 const COLUMNAS_DASHBOARD =
-  "id, estado, riesgo, jurisdiccion, direccion, lat, lng, foto_antes_url, foto_despues_url, analisis, clima, oficio_url, comuna_id, riesgo_detalle, empresa_id, orden_url, created_at, updated_at";
+  "id, estado, riesgo, jurisdiccion, direccion, lat, lng, foto_antes_url, foto_despues_url, analisis, clima, oficio_url, comuna_id, riesgo_detalle, empresa_id, created_at, updated_at";
+
+const ETIQUETA_CONTACTO: Record<Contacto, string> = {
+  contacto: "Contacto directo",
+  cerca: "Cerca (<1 m)",
+  despejado: "Despejado",
+};
+
+const ETIQUETA_LINEA: Record<TipoLinea, string> = {
+  media_tension: "Media tensión",
+  baja_tension: "Baja tensión",
+  telecomunicaciones: "Telecomunicaciones",
+  desconocida: "Red eléctrica",
+};
+
+const BADGE_RIESGO: Record<NivelRiesgo, { texto: string; clase: string }> = {
+  critico: { texto: "CRÍTICO", clase: "bg-riesgo-critico text-white" },
+  medio: { texto: "MEDIO", clase: "bg-riesgo-medio text-slate-950" },
+  bajo: { texto: "BAJO", clase: "bg-riesgo-bajo text-white" },
+};
+
+type EstadoRealtime = "conectando" | "conectado" | "desconectado";
+
+function formatearFechaHoraSantiago(iso: string): string {
+  return new Date(iso).toLocaleString("es-CL", {
+    timeZone: "America/Santiago",
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 async function cargarEjemplosFallback(): Promise<Ticket[]> {
   const [critico, bajo, recibido] = await Promise.all([
@@ -60,20 +105,55 @@ function extraerMensajeError(body: unknown, status: number): string {
   return `Error ${status} al aprobar el despacho`;
 }
 
+function describirPasoFlujo(paso: EstadoTicket, ticket: Ticket): string {
+  switch (paso) {
+    case "recibido":
+      return (
+        ticket.direccion ??
+        `${ticket.lat.toFixed(4)}, ${ticket.lng.toFixed(4)}`
+      );
+    case "analizado": {
+      const riesgoTxt = ticket.riesgo
+        ? `Riesgo ${ticket.riesgo}`
+        : "Riesgo no calculado";
+      const confianzaTxt =
+        ticket.analisis?.confianza != null
+          ? ` · IA ${Math.round(ticket.analisis.confianza * 100)}%`
+          : "";
+      const vientoTxt =
+        ticket.clima?.rafaga_max_kmh != null
+          ? ` · Ráfaga ${Math.round(ticket.clima.rafaga_max_kmh)} km/h`
+          : "";
+      return `${riesgoTxt}${confianzaTxt}${vientoTxt}`;
+    }
+    case "aprobado":
+      return "Aprobación municipal registrada";
+    case "despachado":
+      return "Orden aceptada por el jefe de cuadrilla";
+    case "cerrado":
+      return "Trabajo cerrado con evidencia posterior";
+    default:
+      return "";
+  }
+}
+
 export default function DashboardComunalPage() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [ticketActivoId, setTicketActivoId] = useState<number | null>(null);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [modoDemoFallback, setModoDemoFallback] = useState(false);
-  const [realtimeConectado, setRealtimeConectado] = useState(false);
+  const [estadoRealtime, setEstadoRealtime] =
+    useState<EstadoRealtime>("conectando");
   const [aprobandoId, setAprobandoId] = useState<number | null>(null);
   const [errorAprobar, setErrorAprobar] = useState<string | null>(null);
 
   useEffect(() => {
     let montado = true;
     let enDemo = false;
-    let channel: ReturnType<ReturnType<typeof getSupabaseClient>["channel"]> | null = null;
+    let channel: ReturnType<
+      ReturnType<typeof getSupabaseClient>["channel"]
+    > | null = null;
 
     async function activarFallback(mensajeError?: string) {
       if (USAR_DEMO_FALLBACK) {
@@ -94,6 +174,7 @@ export default function DashboardComunalPage() {
         supabase = getSupabaseClient();
       } catch (e) {
         if (!montado) return;
+        setEstadoRealtime("desconectado");
         await activarFallback(
           e instanceof Error ? e.message : "Error de configuración de Supabase"
         );
@@ -141,7 +222,15 @@ export default function DashboardComunalPage() {
         )
         .subscribe((status) => {
           if (!montado) return;
-          setRealtimeConectado(status === "SUBSCRIBED");
+          if (status === "SUBSCRIBED") {
+            setEstadoRealtime("conectado");
+          } else if (
+            status === "CHANNEL_ERROR" ||
+            status === "TIMED_OUT" ||
+            status === "CLOSED"
+          ) {
+            setEstadoRealtime("desconectado");
+          }
         });
 
       const { data, error } = await supabase
@@ -152,7 +241,9 @@ export default function DashboardComunalPage() {
       if (!montado) return;
 
       if (error) {
-        await activarFallback(`No se pudieron cargar los tickets: ${error.message}`);
+        await activarFallback(
+          `No se pudieron cargar los tickets: ${error.message}`
+        );
         if (montado) setCargando(false);
         return;
       }
@@ -177,7 +268,7 @@ export default function DashboardComunalPage() {
         try {
           getSupabaseClient().removeChannel(channel);
         } catch {
-          // Ignorar si no hay cliente configurado
+          // Ignorar si no está configurado
         }
       }
     };
@@ -241,17 +332,47 @@ export default function DashboardComunalPage() {
     ? "Sin conexión a Supabase"
     : modoDemoFallback
     ? "Mostrando contratos de ejemplo"
-    : realtimeConectado
+    : estadoRealtime === "conectado"
     ? "Conectado a Supabase Realtime"
+    : estadoRealtime === "desconectado"
+    ? "Realtime desconectado"
     : "Conectando en tiempo real...";
 
-  const badgeHeaderTexto = errorCarga
-    ? "ERROR DE CONEXIÓN"
-    : modoDemoFallback
-    ? "MODO EJEMPLO · CONTRATOS"
-    : realtimeConectado
-    ? "MONITOREO EN VIVO"
-    : "SINCRONIZANDO";
+  const badgeHeader = errorCarga
+    ? {
+        texto: "ERROR DE CONEXIÓN",
+        clase: "border-red-200 bg-red-50 text-riesgo-critico",
+      }
+    : modoDemoFallback || estadoRealtime === "desconectado"
+    ? {
+        texto: modoDemoFallback
+          ? "MODO EJEMPLO · CONTRATOS"
+          : "REALTIME DESCONECTADO",
+        clase: "border-amber-200 bg-amber-50 text-amber-950",
+      }
+    : estadoRealtime === "conectado"
+    ? {
+        texto: "MONITOREO EN VIVO",
+        clase: "border-emerald-200 bg-emerald-50/90 text-emerald-800",
+      }
+    : {
+        texto: "SINCRONIZANDO",
+        clase: "border-amber-200 bg-amber-50 text-amber-950",
+      };
+
+  const puedeAprobarDestacado = ticketDestacado
+    ? puedeTransicionar(ticketDestacado.estado, "aprobado")
+    : false;
+
+  const badgeRiesgoDestacado = ticketDestacado?.riesgo
+    ? BADGE_RIESGO[ticketDestacado.riesgo]
+    : null;
+
+  const indiceEstadoDestacado = ticketDestacado
+    ? PASOS_SEGUIMIENTO.indexOf(
+        ticketDestacado.estado as (typeof PASOS_SEGUIMIENTO)[number]
+      )
+    : -1;
 
   return (
     <div className="min-h-screen flex bg-surface-muted text-ink">
@@ -324,15 +445,15 @@ export default function DashboardComunalPage() {
                 Dashboard comunal
               </h1>
               <p className="text-xs text-slate-500">
-                Dirección de Aseo y Ornato · Central de monitoreo
+                Panel municipal
               </p>
             </div>
 
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-right">
-              <p className="text-[11px] font-bold tracking-wide text-emerald-800 uppercase">
-                {badgeHeaderTexto}
+            <div className={`rounded-xl border px-4 py-2.5 text-right ${badgeHeader.clase}`}>
+              <p className="text-[11px] font-bold tracking-wide uppercase">
+                {badgeHeader.texto}
               </p>
-              <p className="text-[11px] text-emerald-700">
+              <p className="text-[11px] opacity-85">
                 Aprobación humana antes del despacho
               </p>
             </div>
@@ -348,6 +469,7 @@ export default function DashboardComunalPage() {
             </section>
           )}
 
+          {/* 4 KPIs reales */}
           <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
               <p className="text-3xl font-bold text-slate-900">
@@ -393,8 +515,9 @@ export default function DashboardComunalPage() {
             </p>
           </section>
 
+          {/* GRID MAPA (7 cols) + TARJETA DETALLE Y FLUJO DE ESTADO (5 cols) */}
           <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-            <div className="flex flex-col rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs xl:col-span-8">
+            <div className="flex flex-col rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs xl:col-span-7">
               <div className="mb-3">
                 <h2 className="text-sm font-bold text-slate-900">
                   Mapa comunal
@@ -411,7 +534,7 @@ export default function DashboardComunalPage() {
                 </p>
               </div>
 
-              <div className="relative h-[430px] w-full overflow-hidden rounded-xl border border-slate-200">
+              <div className="relative h-[470px] w-full overflow-hidden rounded-xl border border-slate-200">
                 <MapaComunal
                   tickets={tickets}
                   ticketActivo={ticketDestacado}
@@ -421,15 +544,15 @@ export default function DashboardComunalPage() {
                   }}
                   onAprobarDespacho={handleAprobarDespacho}
                   aprobandoId={aprobandoId}
-                  errorAprobar={errorAprobar}
+                  errorAprobar={null}
                 />
 
                 {ticketDestacado && (
                   <div className="pointer-events-none absolute bottom-4 left-1/2 z-[400] -translate-x-1/2">
                     <span className="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3 py-1.5 text-[11px] font-bold text-white shadow-md">
                       #{ticketDestacado.id} ·{" "}
-                      {ticketDestacado.riesgo
-                        ? `RIESGO ${ticketDestacado.riesgo.toUpperCase()}`
+                      {badgeRiesgoDestacado
+                        ? `RIESGO ${badgeRiesgoDestacado.texto}`
                         : ETIQUETA_ESTADO[ticketDestacado.estado].toUpperCase()}
                     </span>
                   </div>
@@ -456,77 +579,258 @@ export default function DashboardComunalPage() {
               </div>
             </div>
 
-            <div className="flex flex-col rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs xl:col-span-4">
-              <h2 className="text-sm font-bold text-slate-900">
-                Actividad del agente
-              </h2>
-
-              {ticketDestacado ? (
-                <>
-                  <div className="mt-3 rounded-xl border border-amber-200 bg-warning-card p-3.5">
-                    <p className="text-xs font-bold text-slate-900">
-                      Ticket #{ticketDestacado.id} —{" "}
-                      {ETIQUETA_ESTADO[ticketDestacado.estado]}
+            {/* COLUMNA DERECHA: TARJETA DE DETALLE + FLUJO DEL TICKET */}
+            <div className="flex flex-col gap-4 xl:col-span-5">
+              {/* 1. Tarjeta lateral de detalle del ticket */}
+              <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[10px] font-bold tracking-wider text-brand uppercase">
+                      DETALLE DEL PUNTO SELECCIONADO
                     </p>
-                    <p className="mt-0.5 text-[10px] font-semibold tracking-wide text-amber-800 uppercase">
-                      {ticketDestacado.jurisdiccion === "municipal"
-                        ? "JURISDICCIÓN MUNICIPAL"
-                        : ticketDestacado.jurisdiccion === "electrica"
-                        ? "JURISDICCIÓN ELÉCTRICA"
-                        : "PENDIENTE DE CLASIFICACIÓN"}
-                    </p>
+                    <h2 className="text-base font-bold text-slate-900">
+                      {ticketDestacado
+                        ? `Ticket #${ticketDestacado.id} · ${
+                            ETIQUETA_ESTADO[ticketDestacado.estado]
+                          }`
+                        : "Sin ticket seleccionado"}
+                    </h2>
                   </div>
 
-                  {ticketDestacado.oficio_url && (
-                    <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                      <p className="text-xs font-semibold text-slate-800">
-                        Oficio municipal generado
-                      </p>
-                      <a
-                        href={ticketDestacado.oficio_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        Descargar PDF del oficio
-                      </a>
-                    </div>
+                  {badgeRiesgoDestacado && (
+                    <span
+                      className={`${badgeRiesgoDestacado.clase} rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase`}
+                    >
+                      {badgeRiesgoDestacado.texto}
+                    </span>
                   )}
+                </div>
 
-                  <p className="mt-4 text-[11px] font-medium text-slate-400">
-                    Flujo automático ilustrativo tras aprobación
+                {ticketDestacado ? (
+                  <>
+                    {ticketDestacado.foto_antes_url && (
+                      <div className="h-36 w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={ticketDestacado.foto_antes_url}
+                          alt={`Evidencia visual del ticket #${ticketDestacado.id}`}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
+
+                    <p className="text-xs text-slate-600">
+                      {ticketDestacado.direccion ??
+                        `${ticketDestacado.lat.toFixed(4)}, ${ticketDestacado.lng.toFixed(4)}`}
+                    </p>
+
+                    <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-slate-50 p-3 text-xs">
+                      <div className="space-y-0.5">
+                        <span className="flex items-center gap-1 text-[10px] font-semibold text-slate-400 uppercase">
+                          <Sparkles className="h-3 w-3 text-brand" />
+                          Análisis IA
+                        </span>
+                        <p className="font-semibold text-slate-800">
+                          {ticketDestacado.analisis
+                            ? `${
+                                ETIQUETA_CONTACTO[
+                                  ticketDestacado.analisis.contacto
+                                ]
+                              } (${Math.round(
+                                ticketDestacado.analisis.confianza * 100
+                              )}%)`
+                            : "Pendiente"}
+                        </p>
+                        {ticketDestacado.analisis && (
+                          <p className="text-[11px] text-slate-500">
+                            {
+                              ETIQUETA_LINEA[
+                                ticketDestacado.analisis.tipo_linea
+                              ]
+                            }
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="space-y-0.5">
+                        <span className="flex items-center gap-1 text-[10px] font-semibold text-slate-400 uppercase">
+                          <Wind className="h-3 w-3 text-amber-600" />
+                          Clima (72 h)
+                        </span>
+                        <p className="font-semibold text-slate-800">
+                          {ticketDestacado.clima?.rafaga_max_kmh != null
+                            ? `Ráfaga ${Math.round(
+                                ticketDestacado.clima.rafaga_max_kmh
+                              )} km/h`
+                            : "—"}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {ticketDestacado.jurisdiccion === "municipal"
+                            ? "Jurisdicción municipal"
+                            : ticketDestacado.jurisdiccion === "electrica"
+                            ? "Contratista eléctrica"
+                            : "Jurisdicción pendiente"}
+                        </p>
+                      </div>
+                    </div>
+
+                    {ticketDestacado.analisis?.descripcion && (
+                      <p className="text-xs leading-relaxed text-slate-600">
+                        {ticketDestacado.analisis.descripcion}
+                      </p>
+                    )}
+
+                    {errorAprobar && (
+                      <p
+                        role="alert"
+                        className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-riesgo-critico"
+                      >
+                        {errorAprobar}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {puedeAprobarDestacado ? (
+                        <button
+                          type="button"
+                          disabled={aprobandoId === ticketDestacado.id}
+                          onClick={() =>
+                            handleAprobarDespacho(ticketDestacado.id)
+                          }
+                          className="flex-1 rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-brand-hover disabled:opacity-50"
+                        >
+                          {aprobandoId === ticketDestacado.id
+                            ? "Aprobando despacho..."
+                            : "Aprobar despacho"}
+                        </button>
+                      ) : (
+                        <div className="flex-1 rounded-xl bg-emerald-50 px-3 py-2.5 text-center text-xs font-semibold text-emerald-700">
+                          Estado actual: {ETIQUETA_ESTADO[ticketDestacado.estado]}
+                        </div>
+                      )}
+
+                      {ticketDestacado.oficio_url && (
+                        <a
+                          href={ticketDestacado.oficio_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          Oficio PDF
+                        </a>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    Selecciona un marcador en el mapa para inspeccionar su
+                    evidencia, clima y aprobar su despacho.
                   </p>
+                )}
+              </div>
 
-                  <div className="mt-2.5 space-y-2.5">
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                      <p className="text-[11px] font-bold text-brand">Paso 1</p>
-                      <p className="mt-0.5 text-xs font-semibold text-slate-800">
-                        Aprobación municipal registrada en backend
+              {/* 2. Checklist de estado del ticket */}
+              <div className="flex-1 rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-bold text-slate-900">
+                    Progreso del ticket
+                  </h2>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-brand">
+                    <ListChecks className="h-3.5 w-3.5" />
+                    Flujo operativo
+                  </span>
+                </div>
+
+                {ticketDestacado ? (
+                  ticketDestacado.estado === "descartado" ? (
+                    <div className="mt-3.5 space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
+                      <p className="font-bold">
+                        {ETIQUETA_ESTADO.descartado}
+                      </p>
+                      <p>
+                        Recibido el{" "}
+                        {formatearFechaHoraSantiago(ticketDestacado.created_at)}
+                      </p>
+                      <p>
+                        Última actualización ·{" "}
+                        {formatearFechaHoraSantiago(ticketDestacado.updated_at)}
                       </p>
                     </div>
+                  ) : (
+                    <ol className="mt-3.5 space-y-2.5">
+                      {PASOS_SEGUIMIENTO.map(
+                        (paso: EstadoTicket, idx: number) => {
+                          const completado = idx <= indiceEstadoDestacado;
+                          const esActual = idx === indiceEstadoDestacado;
+                          const marcaTiempo =
+                            paso === "recibido"
+                              ? formatearFechaHoraSantiago(
+                                  ticketDestacado.created_at
+                                )
+                              : esActual
+                              ? `Última actualización · ${formatearFechaHoraSantiago(
+                                  ticketDestacado.updated_at
+                                )}`
+                              : null;
 
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                      <p className="text-[11px] font-bold text-brand">Paso 2</p>
-                      <p className="mt-0.5 text-xs font-semibold text-slate-800">
-                        Despacho automático por voz (ElevenLabs) a cuadrilla
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                      <p className="text-[11px] font-bold text-brand">Paso 3</p>
-                      <p className="mt-0.5 text-xs font-semibold text-slate-800">
-                        Generación de oficio técnico para distribuidora
-                      </p>
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <p className="mt-4 text-xs text-slate-500">
-                  Cuando ingrese un reporte por WhatsApp aparecerá aquí su
-                  estado y trazabilidad.
-                </p>
-              )}
+                          return (
+                            <li
+                              key={paso}
+                              aria-current={esActual ? "step" : undefined}
+                              className={`flex items-start gap-2.5 rounded-xl border p-3 ${
+                                completado
+                                  ? "border-slate-200 bg-slate-50/70"
+                                  : "border-slate-200/70 bg-white"
+                              }`}
+                            >
+                              <span className="sr-only">
+                                {completado ? "completado" : "pendiente"}
+                              </span>
+                              {completado ? (
+                                <CheckCircle2
+                                  className={`mt-0.5 h-4 w-4 shrink-0 ${
+                                    esActual
+                                      ? "text-brand"
+                                      : "text-emerald-600"
+                                  }`}
+                                />
+                              ) : (
+                                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center justify-between gap-1">
+                                  <p
+                                    className={`text-xs font-semibold ${
+                                      completado ? "text-slate-800" : "text-slate-600"
+                                    }`}
+                                  >
+                                    {ETIQUETA_ESTADO[paso]}
+                                  </p>
+                                  {marcaTiempo && (
+                                    <span className="text-[10px] font-semibold text-brand">
+                                      {marcaTiempo}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-0.5 text-[11px] text-slate-500">
+                                  {completado
+                                    ? describirPasoFlujo(paso, ticketDestacado)
+                                    : "Pendiente"}
+                                </p>
+                              </div>
+                            </li>
+                          );
+                        }
+                      )}
+                    </ol>
+                  )
+                ) : (
+                  <p className="mt-3 text-xs text-slate-500">
+                    Sin eventos registrados todavía.
+                  </p>
+                )}
+              </div>
             </div>
           </section>
 
