@@ -146,7 +146,9 @@ def test_elevenlabs_error_http_no_revienta(monkeypatch: pytest.MonkeyPatch):
     assert "timeout de red" in res["reason"]
 
 
-def test_aprobar_dispara_llamada_en_background():
+def test_aprobar_dispara_llamada_en_background(monkeypatch: pytest.MonkeyPatch):
+    # Sin TOOL_SECRET (como en CI): no depende del .env local de quien corre las pruebas.
+    monkeypatch.setattr(settings, "tool_secret", "")
     repo = InMemoryTicketRepo([_load_ticket("ticket_critico.json")])
     voice = FakeVoiceDispatcher()
     app.dependency_overrides[get_ticket_repo] = lambda: repo

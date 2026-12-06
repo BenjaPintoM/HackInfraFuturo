@@ -210,10 +210,9 @@ export default function VistaCuadrillaPage() {
         setOrdenSolicitadaNoDisponible(false);
       }
 
-      const primeraPendiente = lista.find((t) => t.estado === "despachado");
-      setOrdenActivaId(
-        ordenSolicitada?.id ?? primeraPendiente?.id ?? lista[0]?.id ?? null
-      );
+      // Abre primero lo que requiere acción (en terreno, luego por aceptar), no una cerrada.
+      const primeraPendiente = ordenarOrdenes(lista)[0];
+      setOrdenActivaId(ordenSolicitada?.id ?? primeraPendiente?.id ?? null);
       setCargando(false);
     }
 
@@ -585,12 +584,12 @@ export default function VistaCuadrillaPage() {
                   <div className="flex items-center gap-2 text-amber-950">
                     <Clock className="h-4 w-4 shrink-0 text-amber-700" />
                     <h3 className="text-sm font-bold">
-                      Esperando confirmación del jefe de cuadrilla
+                      Falta que aceptes esta orden
                     </h3>
                   </div>
                   <p className="text-xs text-amber-900">
-                    El despacho fue aprobado. Si la llamada de voz no se completó,
-                    el jefe de cuadrilla puede aceptar la orden directamente aquí.
+                    La municipalidad aprobó el despacho. Si no alcanzaste a aceptarla en la
+                    llamada, acéptala aquí.
                   </p>
                 </div>
 

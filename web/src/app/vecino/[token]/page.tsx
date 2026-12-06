@@ -11,7 +11,7 @@ import { enlaceWhatsApp } from "@/lib/whatsapp";
 
 // El enlace del perfil es privado (token firmado): que no lo indexen los buscadores.
 export const metadata: Metadata = {
-  title: "Mi perfil vecinal · GuardaRed",
+  title: "Mi perfil vecinal",
   robots: { index: false, follow: false },
 };
 
